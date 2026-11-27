@@ -699,6 +699,7 @@ importFrom(stats,
 )
 importFrom(utils,
   getS3method,
-  head
+  head,
+  packageVersion
 )
 useDynLib(distributions3, .registration = TRUE)

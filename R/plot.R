@@ -89,12 +89,38 @@
 #' C <- Cauchy()
 #' plot(C, p = c(1, 99), len = 10000)
 #' plot(C, cdf = TRUE, p = c(1, 99))
+#'
+#' @importFrom utils packageVersion
 #' @export
-plot.distribution <- function(x, cdf = FALSE, p = c(0.1, 99.9), len = 1000,
+plot.distribution <- function(x, cdf = FALSE, p = c(0.1, 99.9), len = 1000L,
                               all = FALSE, legend_args = list(), ...) {
-  if (!is_distribution(x)) {
-    stop("use only with \"distribution\" objects")
+  if (!is_distribution(x)) stop("use only with \"distribution\" objects")
+
+  args <- list(...)
+
+  if (!is.null(msg <- .distributions3_get_internal("tinyplot_check"))) {
+    if (!is.null(msg$warning)) warning(msg$warning) else message(msg$not_installed)
+    # Suppressing warning/message for this session
+    .distributions3_set_internal("tinyplot_check" = NULL)
+    rm(msg)
+  } else {
+    n <- if (is.null(args$n) && isTRUE(all)) {
+        length(x)
+    } else if (!is.null(args$n)) {
+        as.integer(n)
+    } else {
+        6L # The default tinyplot.distributin uses
+    }
+
+    args <- list(x = x,
+                 which = if (isTRUE(cdf)) TRUE else FALSE,
+                 p = p,
+                 len = len,
+                 n = if (isFALSE(all)) 3 else length(x))
+    return(do.call(tinyplot::tinyplot, args))
+
   }
+
   # Extract the name of the distribution
   distn <- class(x)[1]
   # Supported distributions

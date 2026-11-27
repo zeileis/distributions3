@@ -112,4 +112,5 @@ plot(G, cdf = TRUE)
 C <- Cauchy()
 plot(C, p = c(1, 99), len = 10000)
 plot(C, cdf = TRUE, p = c(1, 99))
+
 }
