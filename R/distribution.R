@@ -1230,7 +1230,7 @@ support.distribution <- function(d, drop = TRUE, ...) {
         stop("method support.distribution requires a quantile method")
 
     ## Evaluate quantiles
-    res <- quantile(d, probs = 0:1, drop = drop)
+    res <- quantile(d, probs = c(0, 1), drop = drop)
 
     ## Adjusting names
     if (is.matrix(res)) {
