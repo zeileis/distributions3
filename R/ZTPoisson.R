@@ -67,8 +67,15 @@ qztpois <- function(p, lambda, lower.tail = TRUE, log.p = FALSE) {
   p <- if(log.p) p else log(p)
   p <- p + ppois(0, lambda, lower.tail = FALSE, log.p = TRUE)
   p <- exp(p) + dpois(0, lambda)
+  p <- pmax(0, pmin(1, p)) ## to avoid tiny deviations outside [0, 1]
   rval <- qpois(p, lambda, lower.tail = lower.tail, log.p = FALSE)
-  if(lower.tail) rval[which(p_orig < dztpois(1, lambda, log = log.p))] <- 1
+  if (lower.tail) rval[which(p_orig < dztpois(1, lambda, log = log.p))] <- 1
+  if (any(out <- if (log.p) p_orig > 0 else p_orig < 0 | p_orig > 1, na.rm = TRUE)) {
+    warning(sprintf("%sprobabilities 'p' must be in %s",
+      if (log.p) "log-" else "",
+      if (log.p) "(Inf, 0]" else "[0, 1]"))
+    rval[out] <- NaN
+  }
   rval
 }
 

@@ -66,9 +66,14 @@ qzipois <- function(p, pi, lambda, lower.tail = TRUE, log.p = FALSE) {
   if(any(pi < 0, na.rm = TRUE) | any(pi > 1, na.rm = TRUE))  warning("'pi' must be in [0, 1]")
   if(log.p) p <- exp(p)
   if(!lower.tail) p <- 1 - p
+  out <- which(p < 0 | p > 1)
+  if (length(out) > 0L) warning(sprintf("%sprobabilities 'p' must be in %s",
+    if (log.p) "log-" else "",
+    if (log.p) "(-Inf, 0]" else "[0, 1]"))
   p[p < 1] <- p[p < 1] - .Machine$double.eps/2
-  p <- pmax(0, (p - pi)/(1 - pi))
+  p <- pmin(1, pmax(0, (p - pi)/(1 - pi)))
   rval <- qpois(p, lambda = lambda, lower.tail = TRUE, log.p = FALSE)
+  rval[out] <- NaN
   rval
 }
 

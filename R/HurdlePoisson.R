@@ -71,12 +71,17 @@ phpois <- function(q, pi, lambda, lower.tail = TRUE, log.p = FALSE) {
 qhpois <- function(p, pi, lambda, lower.tail = TRUE, log.p = FALSE) {
   if(log.p) p <- exp(p)
   if(!lower.tail) p <- 1 - p
+  out <- which(p < 0 | p > 1)
+  if (length(out) > 0L) warning(sprintf("%sprobabilities 'p' must be in %s",
+    if (log.p) "log-" else "",
+    if (log.p) "(-Inf, 0]" else "[0, 1]"))
   p[p < 1] <- p[p < 1] - .Machine$double.eps/2
   ## log of ratio of probabilities
-  p <- log(pmax(0, p + pi - 1)) - log(pi)
+  p <- log(pmax(0, -1 + p + pi)) - log(pi)
   ## log-probability for zero-truncated
   pzt <- p + ppois(0, lambda, lower.tail = FALSE, log.p = TRUE)
   pzt <- exp(pzt) + dpois(0, lambda)
+  pzt <- pmin(1, pmax(0, pzt)) ## to avoid tiny deviations outside [0, 1]
   ## quantile from Poisson at adjusted probability
   rval <- qpois(pzt, lambda, lower.tail = TRUE, log.p = FALSE)
   ## correct for density at hurdle
@@ -84,8 +89,10 @@ qhpois <- function(p, pi, lambda, lower.tail = TRUE, log.p = FALSE) {
   d[!is.na(d) & lambda <= 0] <- 0
   rval[which(p < d)] <- 1
   ## catch other corner cases
+  rval[p >= 1] <- Inf
   rval[!is.na(rval) & !is.finite(p)] <- 0L
   rval[which(pi < 0 | pi > 1)] <- NaN
+  rval[out] <- NaN
   rval
 }
 
