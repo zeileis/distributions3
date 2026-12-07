@@ -18,6 +18,10 @@
  --color-gray: #888888;
 }
 
+.math .MathJax {
+    font-size: 0.85em;
+}
+
 @import url('https://fonts.googleapis.com/css?family=Roboto:300,500');
 
 body { 
@@ -72,7 +76,7 @@ b, strong, th {
     background-repeat: no-repeat;
     background-position: 1em 0.6em;
     background-size: 250px auto;
-    width: 380px;
+    width: 330px;
     height: 58px;
 }
 .navbar-brand > .label {
@@ -103,13 +107,19 @@ b, strong, th {
     color: var(--color-white);
 }
 
-/* Make the logo slightly smaller to avoid line breaks
- * on the collapsed view */
+/* Adding a bit more space right of the logo on wide view to give
+ * the logo and the links in the top navigation a bit more room to breath */
+@media all and (min-width: 1000px) {
+    .navbar-brand {
+        width: 380px;
+    }
+}
+
+/* Adjusting logo size to optimize for mobile view */
 @media all and (max-width: 550px) {
     .navbar-brand {
         width: 220px;
         background-size: 200px;
-        background-position: 10px 5px;
         height: 39px;
     }
     .navbar-brand > .navbar-link { height: 25px; width: 200px; }
