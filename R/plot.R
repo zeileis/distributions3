@@ -98,27 +98,32 @@ plot.distribution <- function(x, cdf = FALSE, p = c(0.1, 99.9), len = 1000L,
 
   args <- list(...)
 
-  if (!is.null(msg <- .distributions3_get_internal("tinyplot_check"))) {
-    if (!is.null(msg$warning)) warning(msg$warning) else message(msg$not_installed)
-    # Suppressing warning/message for this session
-    .distributions3_set_internal("tinyplot_check" = NULL)
-    rm(msg)
-  } else {
-    n <- if (is.null(args$n) && isTRUE(all)) {
-        length(x)
-    } else if (!is.null(args$n)) {
-        as.integer(n)
+  ## Unexported feature: If ... contains `base = TRUE` we use base
+  ## plotting. Else switching to tinyplot if possible (including message/warning
+  ## if needed).
+  if (!isTRUE(args$base)) {
+    if (!is.null(msg <- .distributions3_get_internal("tinyplot_check"))) {
+      if (!is.null(msg$warning)) warning(msg$warning) else message(msg$not_installed)
+      # Suppressing warning/message for this session
+      .distributions3_set_internal("tinyplot_check" = NULL)
+      rm(msg)
     } else {
-        6L # The default tinyplot.distributin uses
+      n <- if (is.null(args$n) && isTRUE(all)) {
+          length(x)
+      } else if (!is.null(args$n)) {
+          as.integer(n)
+      } else {
+          6L # The default tinyplot.distributin uses
+      }
+
+      args <- list(x = x, n = n,
+                   which = if (isTRUE(cdf)) "cdf" else "pdf",
+                   p = p,
+            len = len)
+      print(args)
+      require("tinyplot")
+      return(do.call(tinyplot, args))
     }
-
-    args <- list(x = x,
-                 which = if (isTRUE(cdf)) TRUE else FALSE,
-                 p = p,
-                 len = len,
-                 n = if (isFALSE(all)) 3 else length(x))
-    return(do.call(tinyplot::tinyplot, args))
-
   }
 
   # Extract the name of the distribution

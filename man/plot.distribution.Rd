@@ -8,7 +8,7 @@
   x,
   cdf = FALSE,
   p = c(0.1, 99.9),
-  len = 1000,
+  len = 1000L,
   all = FALSE,
   legend_args = list(),
   ...
