@@ -4,10 +4,10 @@
   calls `quantile(x, c(0, 1))`. Autotests for distributions have been extended
   accordingly (#150 and #156 by Reto Stauffer).
   
-- Catch some edge cases in quantile computations for hurdle and zero-truncated Poisson
-  and negative binomial distributions. Probabilities `p` outside of [0, 1] (or log-probabilities
-  outside of (-Inf, 0]) now give `NaN` along with an informative warning message
-  (#150 and #156 by Achim Zeileis).
+- Catch some edge cases in quantile computations for hurdle, zero-inflated, and
+  zero-truncated Poisson and negative binomial distributions. Probabilities `p` outside
+  of [0, 1] (or log-probabilities outside of (-Inf, 0]) now give `NaN` along with an
+  informative warning message (#150 and #156 by Achim Zeileis).
 
 
 # distributions3 0.3.1

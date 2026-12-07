@@ -134,8 +134,8 @@ test_that("pdf.GPareto works correctly", {
 })
 
 test_that("quantile.GPareto throws warning if p is out of range", {
-  expect_error(quantile(dd, -1e10))
-  expect_error(quantile(dd, 1 + 1e10))
+  expect_error(quantile(dd, -1e-10))
+  expect_error(quantile(dd, 1 + 1e-10))
 })
 
 test_that("log_pdf.GPareto works correctly", {

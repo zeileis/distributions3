@@ -79,8 +79,8 @@ test_that("quantile.PoissonBinomial work correctly", {
 test_that("quantile.PoissonBinomial throws warning if p is out of range", {
   skip_if_not_installed("PoissonBinomial")
   pb <- PoissonBinomial(0.5, 0.3, 0.8)
-  expect_error(quantile(pb, -1e10))
-  expect_error(quantile(pb, 1 + 1e10))
+  expect_error(quantile(pb, -1e-10))
+  expect_error(quantile(pb, 1 + 1e-10))
 })
 
 test_that("vectorization of a PoissonBinomial distribution work correctly", {

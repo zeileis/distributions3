@@ -69,8 +69,8 @@ test_that("quantile.Logistic on edge case scale = 0 works as stats::qlogis", {
   expect_equal(x, qlogis(p, location = l, scale = 0))
 })
 test_that("quantile.Logistic throws warning if p is out of range", {
-  expect_warning(quantile(dd, -1e10))
-  expect_warning(quantile(dd, 1 + 1e10))
+  expect_warning(quantile(dd, -1e-10))
+  expect_warning(quantile(dd, 1 + 1e-10))
 })
 test_that("random.Logistic on edge case scale = 0 works as stats::rlogis", {
   expect_silent(d <- Logistic(10.5, 0))
