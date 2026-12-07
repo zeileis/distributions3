@@ -1,7 +1,7 @@
 
 <!-- README.md is generated from README.Rmd. Please edit that file and run rmarkdown::render("README.Rmd") -->
 
-<img src="https://zeileis.github.io/distributions3/distributions3.png" align="right" alt="distributions3 logo" width="100" />
+<img id="distributions3-hex-logo" src="https://zeileis.github.io/distributions3/distributions3.png" align="right" alt="distributions3 logo" width="100" />
 
 # distributions3: Probability Distributions as S3 Objects
 

@@ -24,6 +24,15 @@
 
 @import url('https://fonts.googleapis.com/css?family=Roboto:300,500');
 
+/* Adjusting padding on index page where we have the hex logo.
+ * Not fail safe, but the best option we have for now as we are not
+ * using boostrap classes for this!? */
+@media all and (max-width: 992px) {
+    #distributions3-hex-logo {
+        padding-top: 3em;
+    }
+}
+
 body { 
     font-family: 'Roboto', sans-serif; 
     font-weight: 300;
@@ -79,9 +88,20 @@ b, strong, th {
     width: 330px;
     height: 58px;
 }
+
+
 .navbar-brand > .label {
     padding-right: 5em;
     color: var(--color-gray) !important;
+}
+.navbar-brand > .label-danger:before {
+    content: "devel" "\A";
+    white-space: pre;
+}
+.navbar-brand > .label-danger {
+    color: var(--color-gold) !important;
+    position: relative;
+    top: -0.5em;
 }
 
 .navbar-brand > .navbar-link {

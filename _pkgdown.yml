@@ -1,7 +1,8 @@
 url: https://zeileis.github.io/distributions3
 
 development:
-  mode: auto
+  mode: unreleased
+  #mode: auto
 
 template:
   assets: "pkgdown/assets/"
