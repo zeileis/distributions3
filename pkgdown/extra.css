@@ -18,9 +18,7 @@
  --color-gray: #888888;
 }
 
-.math .MathJax {
-    font-size: 0.85em;
-}
+/* TESTING .math .MathJax { font-size: 0.85em; } */
 
 @import url('https://fonts.googleapis.com/css?family=Roboto:300,500');
 
