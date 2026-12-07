@@ -83,3 +83,9 @@ sargs <- c(sargs, list(
 ))
 set.seed(403)
 s_sticker <- do.call("sticker", sargs)
+
+
+## Write to SVG; the scaling here is off, only used
+## to steal the 'distributions3' font for the wide logo
+#ggsave("distributions3_sticker.svg", plot = s_sticker,
+#       width = 15, height = 15, units = "in")
