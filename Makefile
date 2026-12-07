@@ -7,6 +7,9 @@ VERSION := $(shell grep '^Version:' DESCRIPTION | awk '{print $$2}')
 document:
 	Rscript -e "devtools::document()"
 
+README: README.Rmd
+	Rscript -e "rmarkdown::render('README.Rmd')"
+
 .PHONY: clean
 clean:
 	-rm src/*.so
