@@ -4,10 +4,10 @@ development:
   mode: auto
 
 template:
-  bootstrap: 5
-  params:
-    bootswatch: flatly
+  assets: "pkgdown/assets/"
   opengraph:
+    image:
+      src: distributions3.png
     twitter:
       creator: "@AchimZeileis"
       card: summary
