@@ -19,7 +19,8 @@ Cauchy(location = 0, scale = 1)
 
 - scale:
 
-  The scale parameter. Must be greater than zero (?). Defaults to `1`.
+  The scale parameter. Must be greater greater or equal to zero.
+  Defaults to `1`.
 
 ## Value
 
@@ -61,10 +62,11 @@ Other continuous distributions:
 [`ChiSquare()`](https://zeileis.github.io/distributions3/dev/reference/ChiSquare.md),
 [`Erlang()`](https://zeileis.github.io/distributions3/dev/reference/Erlang.md),
 [`Exponential()`](https://zeileis.github.io/distributions3/dev/reference/Exponential.md),
+[`ExponentialR()`](https://zeileis.github.io/distributions3/dev/reference/ExponentialR.md),
 [`FisherF()`](https://zeileis.github.io/distributions3/dev/reference/FisherF.md),
 [`Frechet()`](https://zeileis.github.io/distributions3/dev/reference/Frechet.md),
 [`GEV()`](https://zeileis.github.io/distributions3/dev/reference/GEV.md),
-[`GP()`](https://zeileis.github.io/distributions3/dev/reference/GP.md),
+[`GPareto()`](https://zeileis.github.io/distributions3/dev/reference/GPareto.md),
 [`Gamma()`](https://zeileis.github.io/distributions3/dev/reference/Gamma.md),
 [`Gumbel()`](https://zeileis.github.io/distributions3/dev/reference/Gumbel.md),
 [`LogNormal()`](https://zeileis.github.io/distributions3/dev/reference/LogNormal.md),

@@ -81,18 +81,20 @@ make_positive_integer(n)
 
   character vector, named or unnamed. When calculating cross-derivatives
   a named vector is typically used avoiding to calculate the
-  cross-derivatives twice evven if they are identical (symmetric Hessian
+  cross-derivatives twice even if they are identical (symmetric Hessian
   matrix; see 'Examples').
 
 - expand:
 
-  logical. If set `TRUE`, the names of cross-derivatives are returned
+  logical. If set to `TRUE`, the names of cross-derivatives are returned
   (if `which = NULL`) or checked (if `which` is set).
 
 - check:
 
-  logical. If set `FALSE` the maximum length is returned without
-  checking that all objects on `...` are recyclable.
+  logical. Should the function check that all objects in `...` can be
+  recycled (i.e., each object either has length 1 or the same length as
+  the maximum)? If `check = TRUE` and the objects cannot be recycled
+  then an informative error is issued.
 
 - x:
 
