@@ -1,0 +1,216 @@
+/* Edit pkgdown/extra.css to customize the theme */
+
+/* Colors:
+ * midnight: #1d0129;
+ * sapphire: #701b91;
+ * creme: #f9ffb7;
+ * gold: #eda940;
+ * lipstick: #d93b47;
+ */
+
+:root {
+ --color-midnight: #1d0129;
+ --color-sapphire: #701b91;
+ --color-creme: #f9ffb7;
+ --color-gold: #eda940;
+ --color-lipstick: #d93b47;
+ --color-white: #ffffff;
+ --color-gray: #888888;
+}
+
+@import url('https://fonts.googleapis.com/css?family=Roboto:300,500');
+
+body { 
+    font-family: 'Roboto', sans-serif; 
+    font-weight: 300;
+}
+
+/* The "default" hyperlinks */
+a:hover { color: var(--color-lipstick); }
+a       { color: var(--color-sapphire);}
+
+/* Font size for the content and the navigation bar (top): increase
+ * font size by a factor of 1.3 (1.3 elements, global) */
+#navbar, div.contents { font-size: 1.3em; }
+
+#tocnav > ul > li > a:hover {
+    color: var(--color-white);
+}
+
+h1, h2, h3, h4, h5, h6, .h1, .h2, .h3, .h4, .h5, .h6 {
+    font-family: 'Roboto', sans-serif; 
+    font-weight: 500;
+}
+
+b, strong, th {
+    font-weight: 500;
+}
+
+
+/* Styling top navbar */
+.navbar-default {
+    background-color: var(--color-midnight);
+}
+.navbar-default .navbar-nav > li > a {
+    color: var(--color-white);
+}
+.navbar-default .navbar-nav > .open {
+    background-color: var(--color-lipstick);
+}
+.navbar-default .navbar-nav > .open > a,
+.navbar-default .navbar-nav > .open > a:focus {
+    background-color: transparent;
+    color: var(--color-white);
+}
+.navbar-default .navbar-nav a:focus,
+.navbar-default .navbar-nav a:focus-visible {
+    outline: none;
+}
+
+.navbar-brand {
+    background-image: url('logo_wide.svg');
+    background-repeat: no-repeat;
+    background-position: 1em 0.6em;
+    background-size: 250px auto;
+    width: 380px;
+    height: 58px;
+}
+.navbar-brand > .label {
+    padding-right: 5em;
+    color: var(--color-gray) !important;
+}
+
+.navbar-brand > .navbar-link {
+    opacity: 0;
+    width: 0;
+    height: 0;
+    display: block;
+    font-size: 1.7em;
+    line-height: 1em;
+    width: 250px;
+    height: 30px;
+    float: left;
+}
+
+/* Adjust main navigation bar (top) to match the size of the
+ * branding/logo */
+.navbar-brand > .label {
+    display: block;
+    margin-left: 250px;
+    margin-top: 14px;
+    font-weight: normal;
+    background-color: transparent;
+    color: var(--color-white);
+}
+
+/* Make the logo slightly smaller to avoid line breaks
+ * on the collapsed view */
+@media all and (max-width: 550px) {
+    .navbar-brand {
+        width: 220px;
+        background-size: 200px;
+        background-position: 10px 5px;
+        height: 39px;
+    }
+    .navbar-brand > .navbar-link { height: 25px; width: 200px; }
+    .navbar-brand > .label { margin-top: 10px; margin-left: 200px; }
+}
+
+.navbar .navbar-nav > li > a {
+    margin: 11px 0.5em;
+    padding: 8px 8px;
+}
+.navbar > .navbar-nav > li.dropdown.open > a,
+.navbar > .navbar-nav > li.dropdown.open:hover,
+.navbar > .navbar-nav > li.dropdown.open > a:hover {
+    background-color: transparent;
+}
+
+.dropdown-menu > li {
+    background-color: white;
+}
+.dropdown-menu > li > a:hover {
+    color: var(--color-lipstick);
+}
+.navbar .navbar-nav > li:hover,
+.navbar .navbar-nav > li.dropdown:hover {
+    background-color: var(--color-lipstick);
+}
+.navbar .navbar-nav > li > a:hover, .navbar .navbar-nav > li.dropdown > a:hover,
+.navbar .navbar-nav > li:hover > a, .navbar .navbar-nav > li.dropdown:hover > a {
+    background-color: var(--color-lipstick);
+    color: var(--color-white);
+}
+.navbar .navbar-nav > .active {
+    background-color: var(--color-white);
+}
+.navbar .navbar-nav > .active:hover {
+    background-color: var(--color-lipstick);
+}
+.navbar .navbar-nav > .active:hover > *,
+.navbar .navbar-nav > .active > a:hover {
+    color: white;
+    background-color: transparent;
+}
+.navbar .navbar-nav > li.dropdown.open:hover,
+.navbar .navbar-nav > li.dropdown:hover {
+    background-color: var(--color-lipstick);
+}
+.navbar .navbar-nav > li.dropdown.open:hover,
+.navbar .navbar-nav > li.dropdown:hover,
+.navbar .navbar-nav > li.dropdown > *:hover {
+    color: white;
+}
+.navbar .navbar-nav > .active > a,
+.navbar .navbar-nav > .active > a:hover {
+    background-color: transparent;
+}
+
+
+div#overview div.page-header h1 {
+    margin-top: 22px;
+    padding: 0;
+    font-size: 250%;
+    color: dimgray;
+}
+
+div#system-requirements th {
+    text-align: center;
+}
+
+div.page-header h1 {
+    font-size: 250%;
+    color: dimgray;
+}
+
+div.page-header h4 {
+    padding-top: 10px;
+    font-size: 120%;
+}
+
+div.contents h1 {
+    color: dimgray;
+    font-size: 200%;
+    padding-top: 80px;
+}
+
+div.contents h2 {
+    font-size: 150%;
+    padding-top: 70px;
+}
+
+div.contents h3 {
+    font-size: 120%;
+    padding-top: 60px;
+}
+
+div.contents h4 {
+    font-size: 100%;
+    padding-top: 60px;
+}
+
+pre {
+    overflow-x: auto;
+    font-size: 80%;
+    line-height: 150%;
+}

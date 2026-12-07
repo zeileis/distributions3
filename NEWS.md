@@ -1,5 +1,8 @@
 # distributions3 0.3.1.99
 
+- New [hex logo](https://zeileis.github.io/distributions3/distributions3.png)
+  and corresponding [web page colors](https://zeileis.github.io/distributions3/distributions3.png).
+
 - Added a fallback `support()` method for `distribution` objects which essentially just
   calls `quantile(x, c(0, 1))`. Autotests for distributions have been extended
   accordingly (#150 and #156 by Reto Stauffer).

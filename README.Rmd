@@ -17,6 +17,8 @@ set.seed(0)
 options(digits = 4)
 ```
 
+<img src="https://zeileis.github.io/distributions3/distributions3.png" align="right" alt="distributions3 logo" width="100" />
+
 # distributions3: Probability Distributions as S3 Objects
 
 <!-- badges: start -->
