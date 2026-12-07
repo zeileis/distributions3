@@ -69,8 +69,8 @@ test_that("quantile.ZINegativeBinomial work correctly", {
 })
 test_that("quantile.ZINegativeBinomial throws warning if p is out of range", {
   d <- ZINegativeBinomial(pi = 0.3, mu = 1, theta = 1)
-  expect_silent(quantile(d, -1e10))
-  expect_warning(quantile(d, 1 + 1e10))
+  expect_warning(quantile(d, -1e-10))
+  expect_warning(quantile(d, 1 + 1e-10))
 })
 
 test_that("vectorization of a ZINegativeBinomial distribution work correctly", {

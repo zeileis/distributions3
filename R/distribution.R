@@ -1223,6 +1223,25 @@ kurtosis.distribution <- function(x, ...) {
 }
 
 #' @exportS3Method
+support.distribution <- function(d, drop = TRUE, ...) {
+    ## Only implemented for distributions which have
+    ## a quantile function (no approximation etc).
+    if (!hasS3method("quantile", class(d)))
+        stop("method support.distribution requires a quantile method")
+
+    ## Evaluate quantiles
+    res <- quantile(d, probs = c(0, 1), drop = drop)
+
+    ## Adjusting names
+    if (is.matrix(res)) {
+        colnames(res) <- c("min", "max")
+    } else {
+        names(res) <- c("min", "max")
+    }
+    return(res)
+}
+
+#' @exportS3Method
 #' @useDynLib distributions3, .registration = TRUE
 deriv2.distribution <- function(d, x, which = NULL, order = 1:2, drop = TRUE, expected = FALSE, cores = 1L, ...) {
 

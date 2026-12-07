@@ -119,8 +119,8 @@ test_that("quantile.NegativeBinomial work correctly", {
 })
 test_that("quantile.NegativeBinomial throws warning if p is out of range", {
   X <- NegativeBinomial(size = 5, p = 0.1)
-  expect_warning(quantile(X, -1e10))
-  expect_warning(quantile(X, 1 + 1e10))
+  expect_warning(quantile(X, -1e-10))
+  expect_warning(quantile(X, 1 + 1e-10))
 })
 
 test_that("vectorization of a NegativeBinomial distribution work correctly", {

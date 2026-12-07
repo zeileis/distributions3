@@ -57,8 +57,8 @@ test_that("quantile.GammaR returns correct values", {
 })
 
 test_that("quantile.GammaR throws warning if p is out of range", {
-  expect_warning(quantile(dd, -1e10))
-  expect_warning(quantile(dd, 1 + 1e10))
+  expect_warning(quantile(dd, -1e-10))
+  expect_warning(quantile(dd, 1 + 1e-10))
 })
 
 ## Testing correctness of moments

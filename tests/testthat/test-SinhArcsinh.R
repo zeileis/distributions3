@@ -256,8 +256,8 @@ test_that("quantile.SinhArcsinh works as expected", {
 test_that("quantile.SinhArcsinh throws warning if p is out of range", {
   d <- SinhArcsinh(mu = 1:3, sigma = c(2, 1, 0.5),
              nu = c(1, 1, 0.5), tau = c(0.5, 1, 1))
-  expect_error(quantile(g3, -1e10))
-  expect_error(quantile(g3, 1 + 1e10))
+  expect_error(quantile(g3, -1e-10))
+  expect_error(quantile(g3, 1 + 1e-10))
 })
 
 test_that("random.SinhArcsinh works as expected", {

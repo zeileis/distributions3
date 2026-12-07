@@ -76,8 +76,8 @@ test_that("quantile.HurdleNegativeBinomial work correctly", {
 })
 
 test_that("quantile.HurdleNegativeBinomial throws warning if p is out of range", {
-  expect_error(quantile(dd, -1e10))
-  expect_error(quantile(dd, 1 + 1e10))
+  expect_error(quantile(dd, -1e-10))
+  expect_error(quantile(dd, 1 + 1e-10))
 })
 
 test_that("vectorization of a HurdleNegativeBinomial distribution work correctly", {

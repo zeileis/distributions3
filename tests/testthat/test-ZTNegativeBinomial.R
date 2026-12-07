@@ -75,8 +75,8 @@ test_that("quantile.ZTNegativeBinomial work correctly", {
 })
 test_that("quantile.ZTNegativeBinomial throws warning if p is out of range", {
   d <- ZTNegativeBinomial(mu = 1, theta = 1)
-  expect_warning(quantile(d, -1e10))
-  expect_warning(quantile(d, 1 + 1e10))
+  expect_warning(quantile(d, -1e-10))
+  expect_warning(quantile(d, 1 + 1e-10))
 })
 
 test_that("vectorization of a ZTNegativeBinomial distribution work correctly", {

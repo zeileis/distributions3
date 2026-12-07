@@ -184,8 +184,8 @@ test_that("quantile.GEV works correctly", {
 })
 
 test_that("quantile.GEV throws warning if p is out of range", {
-  expect_error(quantile(dd, -1e10))
-  expect_error(quantile(dd, 1 + 1e10))
+  expect_error(quantile(dd, -1e-10))
+  expect_error(quantile(dd, 1 + 1e-10))
 })
 
 test_that("cdf.GEV and quantile.GEV are consistent", {
