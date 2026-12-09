@@ -113,16 +113,19 @@ plot.distribution <- function(x, cdf = FALSE, p = c(0.1, 99.9), len = 1000L,
       } else if (!is.null(args$n)) {
           as.integer(n)
       } else {
-          6L # The default tinyplot.distributin uses
+          6L # The default tinyplot.distribution uses
       }
 
-      args <- list(x = x, n = n,
-                   which = if (isTRUE(cdf)) "cdf" else "pdf",
-                   p = p,
-            len = len)
-      print(args)
+      which <- if (!is.null(args$which)) {
+          args$which; args$which <- NULL
+      } else {
+          if (isTRUE(cdf)) "cdf" else "pdf"
+      }
+      tinyargs <- c(list(x = x, n = n,
+                    which = if (isTRUE(cdf)) "cdf" else "pdf",
+                    p = p, len = len), args)
       require("tinyplot")
-      return(do.call(tinyplot, args))
+      return(do.call(tinyplot, tinyargs))
     }
   }
 
