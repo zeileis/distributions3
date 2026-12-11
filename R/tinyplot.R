@@ -3,7 +3,7 @@
 
 ## TODO: Roxygen documentation
 #' @export
-tinyplot.distribution <- function(x, n = 6L, which = c("pdf", "cdf"), ...) {
+tinyplot.distribution <- function(x, n = 6L, which = c("pdf", "cdf", "score"), ...) {
     ## Sanity checks
     n       <- min(length(x), as.integer(n)[1L], na.rm = TRUE)
     which   <- match.arg(which)
@@ -17,7 +17,8 @@ tinyplot.distribution <- function(x, n = 6L, which = c("pdf", "cdf"), ...) {
     main    <- pltargs$main
     type    <- pltargs$type
     legend  <- pltargs$legend
-    pltargs[c("xlim", "xlab", "ylim", "ylab", "main", "type", "legend")] <- NULL
+    facet   <- pltargs$facet
+    pltargs[c("xlim", "xlab", "ylim", "ylab", "main", "type", "legend", "facet")] <- NULL
 
     stopifnot(
         ## We allow to create empty distribution objects: stop
@@ -38,7 +39,7 @@ tinyplot.distribution <- function(x, n = 6L, which = c("pdf", "cdf"), ...) {
     }
     if (is.null(legend)) legend <- if (length(x) == 1L) FALSE else "bottom!"
     if (is.null(xlab)) xlab <- NA
-    if (is.null(ylab)) ylab <- NA
+    if (is.null(ylab)) ylab <- which
 
     ## discrete or continuous?
     discrete <- all(is_discrete(x)) && !any(is_continuous(x))
@@ -62,34 +63,14 @@ tinyplot.distribution <- function(x, n = 6L, which = c("pdf", "cdf"), ...) {
         seq(xlim[1], xlim[2], length.out = 201)
     }
 
-    ## TESTING
-    ##### Calculating long format
-    ###nam <- if (!is.null(names(x))) {
-    ###    sprintf("%s: %s", names(x), format(x))
-    ###} else {
-    ###    format(x)
-    ###}
-    param2legend <- function(d) {
-        x <- apply(as.matrix(d), MARGIN = 2L, function(y) format(y, digits = 3))
-        if (!is.matrix(x)) x <- as.matrix(t(x))
-        x <- apply(x, MARGIN = 1L, paste, collapse = " | ")
-        if (!is.null(names(d))) x <- sprintf("%s (%s)", x, names(d))
-        return(x)
+
+    data <- if (which %in% c("pdf", "cdf")) {
+        prepare_tinyplot_cdfpdf(x, at = at, which = which)
+    } else if (which == "score") {
+        prepare_tinyplot_score(x, at = at)
+    } else {
+        stop("TODO: not yet implemented (which =", which, ")")
     }
-    nam <- param2legend(x)
-
-
-    if (which == "pdf") {
-        data <- pdf(x, at, elementwise = FALSE, drop = FALSE)
-    } else if (which == "cdf") {
-        data <- cdf(x, at, elementwise = FALSE, drop = FALSE)
-    }
-
-    ## Creating long format for tinyplot
-    data <- data.frame(Value        = as.vector(t(data)),
-                       x            = rep(at,  times = length(x)),
-                       Distribution = rep(nam, each = length(at)))
-    names(data)[1L] <- which
 
     ## Setting up ylim. For cdf we, by default, go for [0, 1] if specified
     ## otherwise and the cdf() returned no values outside [0, 1]. For pdf
@@ -113,6 +94,11 @@ tinyplot.distribution <- function(x, n = 6L, which = c("pdf", "cdf"), ...) {
 
     f <- if (length(x) == 1L) paste(which, "~ x") else paste(which, "~ x | Distribution")
 
+    if (is.null(facet) && "Parameter" %in% names(data)) {
+        facet <- as.formula("~ Parameter")
+    }
+
+
     ## Combine arguments and call tinyplot
     pltargs <- c(list(x      = as.formula(f),
                       data   = data,
@@ -122,8 +108,68 @@ tinyplot.distribution <- function(x, n = 6L, which = c("pdf", "cdf"), ...) {
                       xlim   = xlim,
                       xlab   = xlab,
                       ylim   = ylim,
-                      ylab   = ylab), pltargs)
+                      ylab   = ylab,
+                      facet  = facet), pltargs)
     res <- do.call(tinyplot, pltargs)
 
     invisible(res)
 }
+
+
+## TODO: Needs to be adjusted for 'Empirical'
+## Auxilary function creating the labels for the plot legend
+params2labels <- function(d, digits = 3L) {
+    ## TODO: Remove
+    ##### Calculating long format
+    ###nam <- if (!is.null(names(x))) {
+    ###    sprintf("%s: %s", names(x), format(x))
+    ###} else {
+    ###    format(x)
+    ###}
+    x <- apply(as.matrix(d), MARGIN = 2L, function(y) format(y, digits = digits))
+    if (!is.matrix(x)) x <- as.matrix(t(x))
+    x <- apply(x, MARGIN = 1L, paste, collapse = " | ")
+    if (!is.null(names(d))) x <- sprintf("%s (%s)", x, names(d))
+    return(x)
+}
+
+
+## Prepare long-format data.frame with cdf/pdf used for plotting
+prepare_tinyplot_cdfpdf <- function(d, at, labels, which = c("pdf", "cdf")) {
+    which  <- match.arg(which) # Just to be on the safe side
+    labels <- params2labels(d) # Labels for legend
+
+    ## Evaluate pdf()/cdf() for distribution(s) 'd'
+    res    <- get(which)(d, at, elementwise = FALSE, drop = FALSE)
+
+    ## Creating long format for return
+    res <- data.frame(Value        = as.vector(t(res)),
+                      x            = rep(at,  times = length(d)),
+                      Distribution = rep(labels, each = length(at)))
+    names(res)[1L] <- which
+
+    return(res)
+}
+
+## Prepare long-format data.frame with score used for plotting
+prepare_tinyplot_score <- function(d, at) {
+    labels <- params2labels(d) # Labels for legend
+
+    ## Helper function; evaluate score function for all distributions 'd'
+    ## at one specific 'x', convert result into long-format data.frame.
+    getdf <- function(x, d, labels) {
+        res <- score(d, x) # Score or hessian matrix
+        data.frame(Value        = as.vector(res),
+                   x            = x,
+                   Parameter    = rep(colnames(res), each = nrow(res)),
+                   Distribution = rep(labels, times = ncol(res)))
+    }
+
+    res <- lapply(at, getdf, d = d, labels = labels)
+    res <- do.call(rbind, res)
+    names(res)[1L] <- "score"
+
+    return(res)
+}
+
+
