@@ -5,19 +5,6 @@
 .distributions3_internal <- new.env()
 
 .distributions3_initialize_internal <- function(...) {
-
-  ## Check if tinyplot (with suitable version) is installed.
-  ## Store 'NULL' if all is fine, else a character is stored with
-  ## the once-per-session message shown to the user.
-  tinyplot <- if (!requireNamespace("tinyplot", quietly = TRUE)) {
-    list("not_installed" = "Consider installing `tinyplot()` for nicer visualizations.")
-  } else if (packageVersion("tinyplot") < "0.8.0") {
-    list("warning" = "tinyplot older than the suggested, consider updating the package")
-  } else {
-    NULL ## <- all fine, no message will be shown
-  }
-  .distributions3_internal$tinyplot_check <- tinyplot
-
   ## Setting additional defaults (if needed)
   .distributions3_set_internal(...)
 }
