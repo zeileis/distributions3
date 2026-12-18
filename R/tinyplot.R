@@ -1,35 +1,31 @@
 
 
-
-## TODO: Roxygen documentation
 #' @export
-tinyplot.distribution <- function(x, n = 6L, which = c("pdf", "cdf", "score"), ...) {
-    ## Sanity checks
-    n       <- min(length(x), as.integer(n)[1L], na.rm = TRUE)
-    which   <- match.arg(which)
+plot.distribution <- function(x, which = c("pdf", "cdf", "score"),
+                              xlim = NULL, ylim = NULL,
+                              xlab = NULL, ylab = NULL, main = NULL,
+                              type = NULL, legend = NULL, col = NULL, plot = TRUE, ...) {
 
-    ## Extracting some arguments from pltargs and delete them from '...'
-    pltargs <- list(...)
-    xlim    <- pltargs$xlim
-    xlab    <- pltargs$xlab
-    ylim    <- pltargs$ylim
-    ylab    <- pltargs$ylab
-    main    <- pltargs$main
-    type    <- pltargs$type
-    legend  <- pltargs$legend
-    facet   <- pltargs$facet
-    pltargs[c("xlim", "xlab", "ylim", "ylab", "main", "type", "legend", "facet")] <- NULL
-
+    ## Input/sanity checks
+    which <- match.arg(which)
+    plot  <- if (is.character(plot)) match.arg(tolower(plot), c("base", "tinyplot")) else as.logical(plot[1L])
     stopifnot(
-        ## We allow to create empty distribution objects: stop
-        "argument 'x' must have length > 0L" = length(x) > 0,
-        "argument 'n' must evaluate to positive integer" = n > 0L
+        "argument 'plot' must evaluate to TRUE, FALSE, \"base\" or \"tinyplot\"" =
+            isTRUE(plot) || isFALSE(plot) || plot %in% c("base", "tinyplot")
     )
 
-    ## Subsetting distributions
-    x <- head(x, n = n)
+    ## If plot is not FALSE, automatically detect which 'engine' to use
+    ## if plot equals FALSE, or ensure 'tinyplot' is installed if plot = "tinyplot"
+    if (!isFALSE(plot) && !plot == "base") {
+        if (!requireNamespace("tinyplot", quietly = TRUE)) {
+            if (plot == "tinyplot") stop("tinyplot is not installed")
+            plot <- "base"
+        } else {
+            plot <- "tinyplot"
+        }
+    }
 
-    ## Generating title and set default legend position
+    ## Plot title
     if (is.null(main)) {
         main <- if (length(x) == 1L) {
             format(x)
@@ -37,12 +33,15 @@ tinyplot.distribution <- function(x, n = 6L, which = c("pdf", "cdf", "score"), .
             sprintf("%s(%s)", class(x)[1L], paste(names(unclass(x)), collapse = ", "))
         }
     }
-    if (is.null(legend)) legend <- if (length(x) == 1L) FALSE else "bottom!"
-    if (is.null(xlab)) xlab <- NA
-    if (is.null(ylab)) ylab <- which
 
-    ## discrete or continuous?
-    discrete <- all(is_discrete(x)) && !any(is_continuous(x))
+    ## Distribution type
+    dist_type <- if(all(is_discrete(x)) && !any(is_continuous(x))) {
+        "discrete"
+    } else if (all(is_continuous(x)) && !any(is_discrete(x))) {
+        "continuous"
+    } else {
+        "mixed"
+    }
 
     ## x limits
     if (is.null(xlim)) {
@@ -50,20 +49,20 @@ tinyplot.distribution <- function(x, n = 6L, which = c("pdf", "cdf", "score"), .
         s <- c(min(s[, 1], na.rm = TRUE), max(s[, 2], na.rm = TRUE))
 
         q <- quantile(x, probs = c(0.001, 0.999), elementwise = FALSE, drop = FALSE)
-        q <- c(max(q[, 1], na.rm = TRUE), min(q[, 2], na.rm = TRUE))
+        q <- c(min(q[, 1], na.rm = TRUE), max(q[, 2], na.rm = TRUE))
 
         xlim <- matrix(c(s, q), ncol = 2, byrow = TRUE)
         xlim <- apply(xlim, MARGIN = 2, function(x) min(x[is.finite(x)]))
     }
 
     ## Sequence where to evaluate the distribution(s)
-    at <- if (discrete) {
+    at <- if (dist_type == "discrete") {
         seq.int(xlim[1], xlim[2], by = 1L)
     } else {
         seq(xlim[1], xlim[2], length.out = 201)
     }
 
-
+    ## Preparing data (long format)
     data <- if (which %in% c("pdf", "cdf")) {
         prepare_tinyplot_cdfpdf(x, at = at, which = which)
     } else if (which == "score") {
@@ -72,7 +71,14 @@ tinyplot.distribution <- function(x, n = 6L, which = c("pdf", "cdf", "score"), .
         stop("TODO: not yet implemented (which =", which, ")")
     }
 
-    ## Setting up ylim. For cdf we, by default, go for [0, 1] if specified
+    ## If `plot = FALSE`: return data set
+    if (isFALSE(plot)) return(data)
+
+    ## Axis labels
+    if (is.null(xlab)) xlab <- "x"
+    if (is.null(ylab)) ylab <- which
+
+    ## Setting up ylim. For CDF we, by default, go for [0, 1] if specified
     ## otherwise and the cdf() returned no values outside [0, 1]. For pdf
     ## we put the lower limit to 0 (or the minimum of what pdf() returned)
     if (is.null(ylim)) {
@@ -83,36 +89,126 @@ tinyplot.distribution <- function(x, n = 6L, which = c("pdf", "cdf", "score"), .
         }
     }
 
-    ## tinyplot type
-    if (is.null(type)) {
-        ## TODO: Can we 'unstack' barplots, or shall we use a different plot type
-        ##       for discrete distributions? The current version works fine for
-        ##       length(x) ~ 1-3 but afterwards getting difficult to read.
-        ##       Maybe a version of histogram?
-        type <- if (discrete) type_barplot(beside = TRUE) else type_lines()
+    ## Default colors if not otherwise specified
+    if (plot == "base" && is.null(col)) col <- seq_len(nlevels(data$distribution))
+
+    ## Setting up shared/common plotting arguments
+    args <- list(data = data, dist_type = dist_type,
+                 xlim = xlim, ylim = ylim,
+                 xlab = xlab, ylab = ylab, main = main,
+                 type = type, legend = legend, col = col)
+
+    ## Calling functions creating the plots
+    FUN <- switch(plot, "tinyplot" = plot_distribution_tinyplot, plot_distribution_base)
+    do.call(FUN, c(args, list(...)))
+
+    invisible(data)
+}
+
+
+#' @exportS3Method tinyplot::tinyplot distribution
+tinyplot.distribution <- function(x, which = c("pdf", "cdf", "score"),
+                              xlim = NULL, ylim = NULL,
+                              xlab = NULL, ylab = NULL, main = NULL,
+                              type = NULL, legend = NULL, col = NULL, plot = TRUE, ...) {
+
+    plot <- as.logical(plot[1L])
+    stopifnot("argument 'plot' must evaluate to TRUE or FALSE" = isTRUE(plot) || isFALSE(plot))
+    if (isTRUE(plot)) plot <- "tinyplot"
+
+    ## Forwarding call to plot.distribution with plot = FALSE ot plot = "tinyplot"
+    cl       <- match.call()
+    cl[[1L]] <- quote(plot)
+    cl$plot  <- plot
+    return(eval(cl, envir = parent.frame()))
+}
+
+
+
+
+plot_distribution_tinyplot <- function(data, dist_type = c("discrete", "continuous", "mixed"),
+                                       xlim = NULL, ylim = NULL,
+                                       xlab = NA, ylab = NA, main = NULL,
+                                       lwd = 2, type = NULL, legend = NULL, formula = NULL,
+                                       facet = NULL, facet.args = NULL, theme = NULL, ...) {
+
+    if (is.null(legend)) legend <- "right!"    ## Default legend position
+    which <- names(data)[1L]                   ## Main variable (i.e., 'which')
+
+    ## Setting up formula and faceting if required
+    if (is.null(formula)) {
+        f <- if (nlevels(data$id) == 1L) paste(names(data)[1L], "~ x") else paste(names(data)[1L], "~ x | id")
+        formula <- as.formula(f)
+    }
+    if (is.null(facet) && "parameter" %in% names(data)) {
+        facet <- as.formula("~ parameter")
     }
 
-    f <- if (length(x) == 1L) paste(which, "~ x") else paste(which, "~ x | Distribution")
-
-    if (is.null(facet) && "Parameter" %in% names(data)) {
-        facet <- as.formula("~ Parameter")
+    ## Legend labeller ('distribution' can be identical for two
+    ## distributions, but 'id' is unique).
+    idx <- which(!duplicated(data$id))
+    lab_map <- setNames(data$distribution[idx], data$id[idx])
+    lab_fn <- function(x) {
+        out <- unname(lab_map[as.character(x)])
+        ifelse(is.na(out), as.character(x), out)
     }
 
+    facet.args <- if (is.null(facet.args)) list(labeller = lab_fn) else c(as.list(facet.args), list(labeller = lab_fn))
 
-    ## Combine arguments and call tinyplot
-    pltargs <- c(list(x      = as.formula(f),
-                      data   = data,
-                      type   = type,
-                      legend = legend,
-                      main   = main,
-                      xlim   = xlim,
-                      xlab   = xlab,
-                      ylim   = ylim,
-                      ylab   = ylab,
-                      facet  = facet), pltargs)
-    res <- do.call(tinyplot, pltargs)
+    ## Plot type
+    if (dist_type == "continuous") {
+        if (is.null(type)) type <- "l"
 
-    invisible(res)
+        ## Reference lines if required?
+        href <- switch(which, "pdf" = 0, "cdf" = 0:1, NULL)
+        reflines <- bquote(abline(h = .(href), col = "gray50", lwd = .(lwd), lty = 3))
+
+        ## Plotting; using do.call so reflines is evaluated properly
+        args <- list(x = formula, data = data, facet = facet,
+                     type = if (is.null(type)) "l" else type,
+                     #legend = legend,
+                     legend = c(as.list(legend), labeller = lab_fn),
+                     facet.args = facet.args,
+                     xlim = xlim, ylim = ylim, xlab = xlab, ylab = ylab, main = main,
+                     lwd = lwd, theme = theme,
+                     draw = reflines)
+        do.call(tinyplot::tinyplot, c(args, list(...)), envir = parent.frame())
+    } else {
+        stop("dist_type \"", dist_type, "\" not implemented yet")
+    }
+}
+
+
+plot_distribution_base <- function(data, dist_type = c("discrete", "continuous", "mixed"),
+                                       xlim = NULL, ylim = NULL,
+                                       xlab = NA, ylab = NA, main = NULL,
+                                       col = NULL, lty = 1L, lwd = 2L, type = NULL, legend = NULL, ...) {
+
+    if (is.null(legend)) legend <- "topleft"   ## Default legend position
+    which <- names(data)[1L]                   ## Main variable (i.e., 'which')
+
+    ## Plot type
+    if (dist_type == "continuous") {
+        if (is.null(type)) type <- "l"
+        if (is.null(lty))  lty  <- 1L
+
+        ## Restructuring data set
+        tmp <- split(data, data$distribution)
+        x   <- tmp[[1L]]$x
+        n   <- sapply(tmp, function(x) x$distribution[1L])
+        p   <- do.call(cbind, lapply(setNames(tmp, n), function(x) x[, 1L]))
+
+        ## Plotting: base plot, adding horizontal reference lines, add matplot
+        plot(NA, xlim = xlim, ylim = ylim, main = main, xlab = xlab, ylab = ylab)
+        if (which %in% c("pdf", "cdf")) abline(h = if (which == "pdf") 0 else 0:1, col = "gray50", lty = 3, lwd = lwd)
+        matplot(x, p, type = type, lty = lty, lwd = lwd, add = TRUE)
+        if (!is.null(legend)) {
+            legend(legend, legend = levels(data$distribution), col = col,
+                   lty = lty, lwd = lwd, bty = "n", inset = c(0, 0.05))
+        }
+    } else {
+        stop("dist_type \"", dist_type, "\" not implemented yet")
+    }
 }
 
 
@@ -128,7 +224,7 @@ params2labels <- function(d, digits = 3L) {
     ###}
     x <- apply(as.matrix(d), MARGIN = 2L, function(y) format(y, digits = digits))
     if (!is.matrix(x)) x <- as.matrix(t(x))
-    x <- apply(x, MARGIN = 1L, paste, collapse = " | ")
+    x <- apply(x, MARGIN = 1L, paste, collapse = ", ")
     if (!is.null(names(d))) x <- sprintf("%s (%s)", x, names(d))
     return(x)
 }
@@ -143,9 +239,10 @@ prepare_tinyplot_cdfpdf <- function(d, at, labels, which = c("pdf", "cdf")) {
     res    <- get(which)(d, at, elementwise = FALSE, drop = FALSE)
 
     ## Creating long format for return
-    res <- data.frame(Value        = as.vector(t(res)),
+    res <- data.frame(value        = as.vector(t(res)),
                       x            = rep(at,  times = length(d)),
-                      Distribution = rep(labels, each = length(at)))
+                      id           = factor(rep(seq_along(labels), each = length(at))),
+                      distribution = rep(labels, each = length(at)))
     names(res)[1L] <- which
 
     return(res)
@@ -159,10 +256,11 @@ prepare_tinyplot_score <- function(d, at) {
     ## at one specific 'x', convert result into long-format data.frame.
     getdf <- function(x, d, labels) {
         res <- score(d, x) # Score or hessian matrix
-        data.frame(Value        = as.vector(res),
+        data.frame(value        = as.vector(res),
                    x            = x,
-                   Parameter    = rep(colnames(res), each = nrow(res)),
-                   Distribution = rep(labels, times = ncol(res)))
+                   parameter    = factor(rep(colnames(res), each = nrow(res))),
+                   id           = factor(rep(seq_along(labels), each = length(at))),
+                   distribution = rep(labels, times = ncol(res)))
     }
 
     res <- lapply(at, getdf, d = d, labels = labels)
