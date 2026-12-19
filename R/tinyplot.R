@@ -54,7 +54,7 @@ plot.distribution <- function(x, which = c("pdf", "cdf", "score", "hessian"),
     )
 
     ## Setting defaults for 'dodge'
-    dodge <- if (isTRUE(dodge)) 0.1 else if (isFALSE(dodge)) 0 else dodge
+    dodge <- if (isTRUE(dodge)) 0.1 else if (isFALSE(dodge)) FALSE else dodge
 
     ## If plot is not FALSE, automatically detect which 'engine' to use
     ## if plot equals FALSE, or ensure 'tinyplot' is installed if plot = "tinyplot"
@@ -219,7 +219,7 @@ tinyplot.distribution <- function(x, which = c("pdf", "cdf", "score", "hessian")
 plot_distribution_tinyplot <- function(data,
                                        xlim = NULL, ylim = NULL,
                                        xlab = NA, ylab = NA, main = NULL,
-                                       lwd = 2, lty = 1, type = NULL, draw = NULL, dodge = 0.1,
+                                       lwd = NULL, lty = 1, type = NULL, draw = NULL, dodge = 0.1,
                                        ref = TRUE, ref_col = 1, ref_lwd = 2, ref_lty = 3,
                                        legend = TRUE, ltitle = NULL, formula = NULL,
                                        facet = NULL, facet.args = NULL, theme = NULL, ...) {
@@ -258,7 +258,10 @@ plot_distribution_tinyplot <- function(data,
 
     ## Setting up dodging (only if continuous AND number of distributions is > 1),
     ## height of reference lines if requested, as well as the default tinyplot plot type.
-    dodge <- if (all(data$continuity == "continuous") || nlevels(data$id) == 1) 0 else dodge
+    if (!isFALSE(dodge)) {
+        dodge <- if (identical(levels(data$continuity), "continuous") || nlevels(data$id) == 1) 0 else dodge
+    }
+    lwd   <- if (is.null(lwd) && identical(levels(data$continuity), "discrete")) 1 else lwd
     href  <- if (!ref) NULL else switch(which, "pdf" = 0, "cdf" = 0:1, NULL)
     type  <- if (is.null(type)) type_pdf(dodge = dodge) else type
 

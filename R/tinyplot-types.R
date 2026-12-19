@@ -46,7 +46,7 @@ type_pdf <- function(dodge = 0, fixed.dodge = TRUE,
       settings$type <- "p"
       t_disc$data(settings, ...)
       state$draw <- function(...) {
-        t_stems$draw(...)
+        if (!isFALSE(dodge)) t_stems$draw(...)
         t_disc$draw(...)
       }
     }
