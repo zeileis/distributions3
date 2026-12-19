@@ -1,30 +1,13 @@
 
-### Custom type for plotting the PDF of distribution objects.
-### Can handle continuous and discrete distributions.
-###
-### Intended use as a two-layer plot (the 'draw' argument is evaluated
-### after the first layer is drawn, and tinyplot_add() replays that call):
-###
-###   tinyplot(pdf ~ x, data = d, type = type_pdf(fg = TRUE),
-###            draw = tinyplot_add(type = type_pdf(fg = FALSE, h = c(0, 1))))
-###
-### - fg = TRUE:  foreground. Lines for continuous, points for discrete.
-### - fg = FALSE: background. Horizontal reference lines at 'h' for
-###               continuous, stems for discrete.
-###
-### The distribution type is read from the 'continuity' column of the
-### data frame supplied to tinyplot(). If there is no such column the
-### type is assumed to be continuous.
-
+# Custom type for distribution plots.
+# TODO: Originally written for managing pdf plots, thus the name.
+#       Currently doing all plots (pdf, cdf, score, hessian) using
+#       this type -> Consider renaming
 type_pdf <- function(fg = TRUE, dodge = 0, fixed.dodge = TRUE,
-                     clim = c(0.5, 2.5), xlevels = NULL, xord = NULL,
-                     ref = NULL, ref_col = "gray50", ref_lwd = 2, ref_lty = 3) {
+                     clim = c(0.5, 2.5), xlevels = NULL, xord = NULL) {
 
   stopifnot(
-    "argument 'fg' must be TRUE or FALSE" =
-        isTRUE(fg) || isFALSE(fg),
-    "argument 'ref' must NULL or numeric vector length > 0L with finite values" =
-        is.null(ref) || (is.numeric(ref) && length(ref) > 0L && all(is.finite(ref)))
+    "argument 'fg' must be TRUE or FALSE" = isTRUE(fg) || isFALSE(fg)
   )
 
   ## Sub-types. Each has a data() step, which configures the tinyplot
@@ -40,18 +23,10 @@ type_pdf <- function(fg = TRUE, dodge = 0, fixed.dodge = TRUE,
                                   fixed.dodge = fixed.dodge,
                                   xlevels = xlevels, xord = xord)
 
-  ## Horizontal reference lines (only drawn if 'h' is supplied).
-  ## Not built with tinyplot::type_hline(), which requires a numeric 'h'.
-  draw_reflines <- function(...) {
-    if (!is.null(ref)) {
-        abline(h = ref, col = ref_col, lwd = ref_lwd, lty = ref_lty)
-    }
-  }
-
   ## Mutable state set by data() and read by draw(). tinyplot calls data()
   ## once per plot, before any draw() call.
   state <- new.env(parent = emptyenv())
-  state$draw <- if (fg) t_disc$draw else draw_reflines
+  state$draw <- if (fg) t_disc$draw else function(...) invisible(NULL)
 
   ## Determine the distribution type from the data frame passed to tinyplot()
   get_mode <- function(settings) {
@@ -79,15 +54,18 @@ type_pdf <- function(fg = TRUE, dodge = 0, fixed.dodge = TRUE,
       }
     } else {
       ## Background
-      ## - continuous -> reference lines (hlines)
-      ## - discrete (or mixed) -> stems (vertical lines) and reference lines (hlines)
+      ## - continuous -> nothing
+      ## - discrete (or mixed) -> stems (vertical lines)
       if (mode == "continuous") {
-        state$draw <- function(...) draw_reflines(...)
+        state$draw <- function(...) invisible(NULL)
       } else {
-        t_stems$data(settings, ...)
-        state$draw <- function(...) {
-            draw_reflines(...)
-            t_stems$draw(...)
+        if (dodge > 0) {
+            t_stems$data(settings, ...)
+            state$draw <- function(...) {
+                t_stems$draw(...)
+            }
+        } else {
+            state$draw <- function(...) invisible(NULL)
         }
       }
     }
@@ -97,7 +75,7 @@ type_pdf <- function(fg = TRUE, dodge = 0, fixed.dodge = TRUE,
 
   draw <- function(...) state$draw(...)
 
-  out <- list(data = data, draw = draw, name = if (fg) "p" else "l")
+  out <- list(data = data, draw = draw, name = if (fg) "pdf_fg" else "pdf_bg")
   class(out) <- "tinyplot_type"
   return(out)
 }

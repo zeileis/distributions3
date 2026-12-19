@@ -13,7 +13,12 @@
 #' @param main `NULL` or character. Main title of the plot.
 #' @param type either `NULL` or a tinyplot type, only used when plotting
 #'        tinyplot graphics. By default (`NULL`) [distributions3::type_pdf] is used.
+#' @param dodge logical or single numeric value in `[0, 0.2]`. Used for plotting
+#'        stems for discrete cases, defaulting to `TRUE` (equivalent to `dodge = 0.1`).
+#'        `FALSE` suppresses the stems, numeric values allow to adjust the dodging.
 #' @param ref logical. Should horizontal reference lines be plotted?
+#' @param ref_col,ref_lwd,ref_lty color, line width, and line style of the reference lines
+#'        used for plotting if `ref = TRUE`.
 #' @param legend logical. Should the legend be plotted?
 #' @param ltitle `NULL` or character, used as legend title for tinyplot based plots.
 #' @param col `NULL` or a set of colors used for plotting.
@@ -27,19 +32,29 @@
 plot.distribution <- function(x, which = c("pdf", "cdf", "score", "hessian"),
                               xlim = NULL, ylim = NULL,
                               xlab = NULL, ylab = NULL, main = NULL,
-                              type = NULL, ref = TRUE, legend = TRUE, ltitle = NULL,
+                              type = NULL, dodge = TRUE,
+                              ref = TRUE, ref_col = "gray50", ref_lwd = 2, ref_lty = 3,
+                              legend = TRUE, ltitle = NULL,
                               col = NULL, plot = TRUE, facet.args = NULL, ...) {
 
     ## Input/sanity checks
     which <- match.arg(which)
     ref   <- as.logical(ref)[1L]
     plot  <- if (is.character(plot)) match.arg(tolower(plot), c("base", "tinyplot")) else as.logical(plot[1L])
+    dodge <- if (is.numeric(dodge)) dodge[1L] else as.logical(dodge)[1L]
     stopifnot(
         "argument 'plot' must evaluate to TRUE, FALSE, \"base\" or \"tinyplot\"" =
             isTRUE(plot) || isFALSE(plot) || plot %in% c("base", "tinyplot"),
         "argument 'facet.args' must be NULL or list" = is.null(facet.args) || is.list(facet.args),
+        "argument 'dodge' must evaluate to TRUE, FALSE, or single numeric" =
+            isTRUE(dodge) || isFALSE(dodge) || (is.numeric(dodge) && length(dodge) == 1L),
+        "argument 'dodge', when set to numeric, must be in the range [0, 0.2]" =
+            is.logical(dodge) || (dodge >= 0 && dodge <= 0.2),
         "argument 'ref' must evaluate to TRUE or FALSE" = isTRUE(ref) || isFALSE(ref)
     )
+
+    ## Setting defaults for 'dodge'
+    dodge <- if (isTRUE(dodge)) 0.1 else if (isFALSE(dodge)) 0 else dodge
 
     ## If plot is not FALSE, automatically detect which 'engine' to use
     ## if plot equals FALSE, or ensure 'tinyplot' is installed if plot = "tinyplot"
@@ -124,10 +139,11 @@ plot.distribution <- function(x, which = c("pdf", "cdf", "score", "hessian"),
     }
 
     ## Setting up shared/common plotting arguments
-    args <- list(xlim   = xlim,   ylim = ylim,
-                 xlab   = xlab,   ylab = ylab,
-                 main   = main,   col  = col,
-                 type   = type,   ref = ref,
+    args <- list(xlim   = xlim,   ylim  = ylim,
+                 xlab   = xlab,   ylab  = ylab,
+                 main   = main,   col   = col,
+                 type   = type,   dodge = dodge,
+                 ref = ref, ref_col = ref_col, ref_lwd = ref_lwd, ref_lty = ref_lty,
                  legend = legend, ltitle = ltitle,
                  facet.args = facet.args)
 
@@ -203,8 +219,9 @@ tinyplot.distribution <- function(x, which = c("pdf", "cdf", "score", "hessian")
 plot_distribution_tinyplot <- function(data,
                                        xlim = NULL, ylim = NULL,
                                        xlab = NA, ylab = NA, main = NULL,
-                                       lwd = 2, type = NULL, draw = NULL,
-                                       ref = TRUE, legend = TRUE, ltitle = NULL, formula = NULL,
+                                       lwd = 2, lty = 1, type = NULL, draw = NULL, dodge = 0.1,
+                                       ref = TRUE, ref_col = 1, ref_lwd = 2, ref_lty = 3,
+                                       legend = TRUE, ltitle = NULL, formula = NULL,
                                        facet = NULL, facet.args = NULL, theme = NULL, ...) {
 
 
@@ -239,33 +256,40 @@ plot_distribution_tinyplot <- function(data,
     if (!isFALSE(legend)) legend <- c(as.list(legend), labeller = lab_fn, title = ltitle)
 
 
-    ## Dodging? Only if the number of distributions is > 1 and we are in the discrete/mixed case.
-    dodge <- if (all(data$continuity == "continuous") || nlevels(data$id) == 1) 0 else 0.1
+    ## Setting up dodging (only if continuous AND number of distributions is > 1),
+    ## height of reference lines if requested, as well as the default tinyplot plot type.
+    dodge <- if (all(data$continuity == "continuous") || nlevels(data$id) == 1) 0 else dodge
+    href  <- if (!ref) NULL else switch(which, "pdf" = 0, "cdf" = 0:1, NULL)
+    type  <- if (is.null(type)) type_pdf(fg = TRUE, dodge = dodge) else type
 
-        href  <- if (!ref) NULL else switch(which, "pdf" = 0, "cdf" = 0:1, NULL)
-    ## Setting up default type if not overwritten by the user
-    #type  <- if (is.null(type)) type_pdf(fg = TRUE, dodge = dodge) else type
-    type1 <- if (is.null(type)) type_pdf(fg = TRUE, dodge = dodge) else type
-    type2 <- if (is.null(draw)) type_pdf(fg = FALSE, dodge = dodge, ref = href) else if (isFALSE(draw)) FALSE else NULL
-    ## If type 2 is not null we first draw with type 2, than add type 1. Else just use type 1.
+    ## Default 'draw' method
+    if (is.null(draw)) {
+        draw <- function(x, col, lwd, lty, draw, dodge, ...) {
+            ## Reference lines
+            for (h in x) tinyplot::tinyplot_add(type = tinyplot::type_hline(h = h), col = col, lwd = lwd, lty = lty)
+            ## 'Background' (stems)
+            tinyplot::tinyplot_add(type = type_pdf(fg = FALSE, dodge = dodge))
+        }
+        draw <-  bquote(.(draw)(.(href), .(ref_col), .(ref_lwd), .(ref_lty), .(draw), .(dodge)))
+    }
 
     ## Plotting; the default type_pdf() is handling discrete, continuous, mixed distributions
-    tinyplot::tinyplot(x = formula, data = data, facet = facet,
-                       type = if (!is.null(type2)) type2 else type1,
-                       legend = legend, facet.args = facet.args,
-                       xlim = xlim, ylim = ylim,
-                       xlab = xlab, ylab = ylab, main = main,
-                       lwd  = lwd,  theme = theme,
-                       ...)
-
+    env <- environment()
+    args <- c(list(x = formula,
+                   data = data,     facet = facet,
+                   type   = type,  main = main,
+                   legend = legend, facet.args = facet.args,
+                   xlim   = xlim,   ylim = ylim,
+                   xlab   = xlab,   ylab = ylab,
+                   lwd    = lwd,    theme = theme,
+                   draw   = draw), list(...))
+    do.call(tinyplot::tinyplot, args)
+    return(3)
 
     ## Plotting over with type 1
-    if (!is.null(type2)) {
-        ## Setting up reference lines to be used for plotting via the ref = ... argument
-        href  <- if (!ref) NULL else switch(which, "pdf" = 0, "cdf" = 0:1, NULL)
-        #tinyplot::tinyplot_add(formula, data = data, type = type_pdf(fg = FALSE, dodge = dodge, ref = href), facet.args = facet.args)
-        tinyplot::tinyplot_add(formula, data = data, type = type1, facet.args = facet.args)
-    }
+    ## Setting up reference lines to be used for plotting via the ref = ... argument
+    #href  <- if (!ref) NULL else switch(which, "pdf" = 0, "cdf" = 0:1, NULL)
+    #tinyplot::tinyplot_add(formula, data = data, type = type1, facet.args = facet.args)
 
     ## Adding numeric approximations?
     if (paste0("num_", which) %in% names(data)) {
@@ -287,7 +311,9 @@ plot_distribution_base <- function(data,
                                    xlim = NULL, ylim = NULL,
                                    xlab = NA, ylab = NA, main = NULL,
                                    col = NULL, lty = 1L, lwd = 2L,
-                                   type = NULL, ref = TRUE, legend = TRUE, ...) {
+                                   type = NULL, dodge = 0.1,
+                                   ref = TRUE, ref_col = 1, ref_lwd = 2, ref_lty = 3,
+                                   legend = TRUE, ...) {
 
     if (isTRUE(legend)) legend <- "topleft"    ## Default legend position
     if (isFALSE(legend)) legend <- NULL        ## To be in line with tinyplot method
@@ -318,7 +344,7 @@ plot_distribution_base <- function(data,
 
             ## Reference lines
             if (ref && which %in% c("pdf", "cdf")) {
-                abline(h = if (which == "pdf") 0 else 0:1, col = "gray50", lty = 3, lwd = lwd)
+                abline(h = if (which == "pdf") 0 else 0:1, col = ref_col, lty = ref_lty, lwd = ref_lwd)
             }
 
             ## Adding 'results'
