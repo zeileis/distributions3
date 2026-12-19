@@ -4,7 +4,8 @@
 plot.distribution <- function(x, which = c("pdf", "cdf", "score"),
                               xlim = NULL, ylim = NULL,
                               xlab = NULL, ylab = NULL, main = NULL,
-                              type = NULL, legend = NULL, col = NULL, plot = TRUE, ...) {
+                              type = NULL, legend = NULL, ltitle = NULL,
+                              col = NULL, plot = TRUE, ...) {
 
     ## Input/sanity checks
     which <- match.arg(which)
@@ -33,6 +34,9 @@ plot.distribution <- function(x, which = c("pdf", "cdf", "score"),
             sprintf("%s(%s)", class(x)[1L], paste(names(unclass(x)), collapse = ", "))
         }
     }
+
+    ## Legend title
+    if (is.null(ltitle)) ltitle <- paste(names(unclass(x)), collapse = ", ")
 
     ## Distribution type
     dist_type <- if(all(is_discrete(x)) && !any(is_continuous(x))) {
@@ -71,11 +75,11 @@ plot.distribution <- function(x, which = c("pdf", "cdf", "score"),
         stop("TODO: not yet implemented (which =", which, ")")
     }
 
-    ## If `plot = FALSE`: return data set
-    if (isFALSE(plot)) return(data)
+    ## If suggested package 'tibble' is installed, convert to tibble df
+    if (requireNamespace("tibble", quietly = TRUE)) data <- tibble::as_tibble(data)
 
     ## Axis labels
-    if (is.null(xlab)) xlab <- "x"
+    if (is.null(xlab)) xlab <- NA
     if (is.null(ylab)) ylab <- which
 
     ## Setting up ylim. For CDF we, by default, go for [0, 1] if specified
@@ -89,22 +93,51 @@ plot.distribution <- function(x, which = c("pdf", "cdf", "score"),
         }
     }
 
-    ## Default colors if not otherwise specified
-    if (plot == "base" && is.null(col)) col <- seq_len(nlevels(data$distribution))
-
     ## Setting up shared/common plotting arguments
-    args <- list(data = data, dist_type = dist_type,
+    args <- list(dist_type = dist_type,
                  xlim = xlim, ylim = ylim,
                  xlab = xlab, ylab = ylab, main = main,
-                 type = type, legend = legend, col = col)
+                 type = type, legend = legend, ltitle = ltitle, col = col)
+
+    ## Setting up return object 
+    attr(data, "plotargs") <- args
+    class(data) <- c("distributions3_plt", class(data))
 
     ## Calling functions creating the plots
-    FUN <- switch(plot, "tinyplot" = plot_distribution_tinyplot, plot_distribution_base)
-    do.call(FUN, c(args, list(...)))
+    if (!isFALSE(plot)) plot(data, plot = plot, ...)
 
     invisible(data)
 }
 
+#' @export
+plot.distributions3_plt <- function(x, plot = TRUE, ...) {
+    plot  <- if (is.character(plot)) match.arg(tolower(plot), c("base", "tinyplot")) else as.logical(plot[1L])
+    stopifnot(
+        "argument 'plot' must evaluate to TRUE, \"base\" or \"tinyplot\"" =
+            isTRUE(plot) || plot %in% c("base", "tinyplot")
+    )
+
+    ## Check if tinyplot is installed
+    isinstalled <- requireNamespace("tinyplot", quietly = TRUE)
+
+    if (plot == "base" || (isTRUE(plot) && !isinstalled)) {
+        FUN <- plot_distribution_base
+    } else {
+        if (!isinstalled) stop("tinyplot is not installed")
+        FUN <- plot_distribution_tinyplot
+    }
+
+    args <- attr(x, "plotargs")
+    invisible(do.call(FUN, c(list(data = as.data.frame(x)), args, list(...))))
+}
+
+#' @export
+as.data.frame.distributions3_plt <- function(x, ...) {
+    ## Removing plot arguments attribute and additional class
+    attr(x, "plotargs") <- NULL
+    class(x) <- setdiff(class(x), "distributions3_plt")
+    return(x)
+}
 
 #' @exportS3Method tinyplot::tinyplot distribution
 tinyplot.distribution <- function(x, which = c("pdf", "cdf", "score"),
@@ -125,11 +158,11 @@ tinyplot.distribution <- function(x, which = c("pdf", "cdf", "score"),
 
 
 
-
+## Helper function for tinyplot based graphics
 plot_distribution_tinyplot <- function(data, dist_type = c("discrete", "continuous", "mixed"),
                                        xlim = NULL, ylim = NULL,
                                        xlab = NA, ylab = NA, main = NULL,
-                                       lwd = 2, type = NULL, legend = NULL, formula = NULL,
+                                       lwd = 2, type = NULL, legend = NULL, ltitle = NULL, formula = NULL,
                                        facet = NULL, facet.args = NULL, theme = NULL, ...) {
 
     if (is.null(legend)) legend <- "right!"    ## Default legend position
@@ -155,6 +188,7 @@ plot_distribution_tinyplot <- function(data, dist_type = c("discrete", "continuo
 
     facet.args <- if (is.null(facet.args)) list(labeller = lab_fn) else c(as.list(facet.args), list(labeller = lab_fn))
 
+
     ## Plot type
     if (dist_type == "continuous") {
         if (is.null(type)) type <- "l"
@@ -167,7 +201,7 @@ plot_distribution_tinyplot <- function(data, dist_type = c("discrete", "continuo
         args <- list(x = formula, data = data, facet = facet,
                      type = if (is.null(type)) "l" else type,
                      #legend = legend,
-                     legend = c(as.list(legend), labeller = lab_fn),
+                     legend = c(as.list(legend), labeller = lab_fn, title = ltitle),
                      facet.args = facet.args,
                      xlim = xlim, ylim = ylim, xlab = xlab, ylab = ylab, main = main,
                      lwd = lwd, theme = theme,
@@ -179,6 +213,7 @@ plot_distribution_tinyplot <- function(data, dist_type = c("discrete", "continuo
 }
 
 
+## Helper function for base plot graphics
 plot_distribution_base <- function(data, dist_type = c("discrete", "continuous", "mixed"),
                                        xlim = NULL, ylim = NULL,
                                        xlab = NA, ylab = NA, main = NULL,
@@ -186,6 +221,13 @@ plot_distribution_base <- function(data, dist_type = c("discrete", "continuous",
 
     if (is.null(legend)) legend <- "topleft"   ## Default legend position
     which <- names(data)[1L]                   ## Main variable (i.e., 'which')
+
+    if (is.null(col)) col <- seq_len(nlevels(data$id))
+
+    ## Setting up vector for the legend
+    idx <- which(!duplicated(data$id))
+    lab_map <- setNames(data$distribution[idx], data$id[idx])
+
 
     ## Plot type
     if (dist_type == "continuous") {
@@ -201,9 +243,10 @@ plot_distribution_base <- function(data, dist_type = c("discrete", "continuous",
         ## Plotting: base plot, adding horizontal reference lines, add matplot
         plot(NA, xlim = xlim, ylim = ylim, main = main, xlab = xlab, ylab = ylab)
         if (which %in% c("pdf", "cdf")) abline(h = if (which == "pdf") 0 else 0:1, col = "gray50", lty = 3, lwd = lwd)
-        matplot(x, p, type = type, lty = lty, lwd = lwd, add = TRUE)
+        matplot(x, p, type = type, lty = lty, lwd = lwd, add = TRUE, col = col)
+
         if (!is.null(legend)) {
-            legend(legend, legend = levels(data$distribution), col = col,
+            legend(legend, legend = lab_map, col = col,
                    lty = lty, lwd = lwd, bty = "n", inset = c(0, 0.05))
         }
     } else {
