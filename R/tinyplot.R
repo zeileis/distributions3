@@ -1,7 +1,7 @@
 
 
 #' @export
-plot.distribution <- function(x, which = c("pdf", "cdf", "score"),
+plot.distribution <- function(x, which = c("pdf", "cdf", "score", "hessian"),
                               xlim = NULL, ylim = NULL,
                               xlab = NULL, ylab = NULL, main = NULL,
                               type = NULL, legend = TRUE, ltitle = NULL,
@@ -71,8 +71,8 @@ plot.distribution <- function(x, which = c("pdf", "cdf", "score"),
     add_approx <- as.logical(list(...)$add_approx)[1L] ## Undocumented option to add numeric approximations
     data <- if (which %in% c("pdf", "cdf")) {
         prepare_tinyplot_cdfpdf(x, at = at, which = which, add_approx = add_approx)
-    } else if (which == "score") {
-        prepare_tinyplot_score(x, at = at, add_approx = add_approx)
+    } else if (which %in% c("score", "hessian")) {
+        prepare_tinyplot_scorehessian(x, at = at, which = which, add_approx = add_approx)
     } else {
         stop("TODO: not yet implemented (which =", which, ")")
     }
@@ -89,9 +89,11 @@ plot.distribution <- function(x, which = c("pdf", "cdf", "score"),
     ## we put the lower limit to 0 (or the minimum of what pdf() returned)
     if (is.null(ylim)) {
         ylim <- if (which == "cdf") {
-            c(min(0, data[[which]], na.rm = TRUE), max(1, data[[which]], na.rm = TRUE))
+            c(min(0, data[[which]], na.rm = TRUE),
+              max(1, data[, grep(which, names(data), value = TRUE)], na.rm = TRUE))
         } else if (which == "pdf") {
-            c(min(0, data[[which]], na.rm = TRUE), max(data[[which]], na.rm = TRUE))
+            c(min(0, data[[which]], na.rm = TRUE),
+              max(data[, grep(which, names(data), value = TRUE)], na.rm = TRUE))
         }
     }
 
@@ -114,8 +116,8 @@ plot.distribution <- function(x, which = c("pdf", "cdf", "score"),
 #' @export
 print.distributions3_plt <- function(x, ...) {
     cat("Distribution plot object\n")
-    cat("- Title: ", attr(x, "plotargs")$main, "\n")
-    cat("- Type: ", names(x)[1L], "\n")
+    cat("- main:  ", attr(x, "plotargs")$main, "\n")
+    cat("- which: ", names(x)[1L], "\n")
     cat("- Number of distributions: ", nlevels(x$id), "\n")
     print(as.data.frame(x))
 }
@@ -151,11 +153,12 @@ as.data.frame.distributions3_plt <- function(x, ...) {
 }
 
 #' @exportS3Method tinyplot::tinyplot distribution
-tinyplot.distribution <- function(x, which = c("pdf", "cdf", "score"),
+tinyplot.distribution <- function(x, which = c("pdf", "cdf", "score", "hessian"),
                               xlim = NULL, ylim = NULL,
                               xlab = NULL, ylab = NULL, main = NULL,
                               type = NULL, legend = NULL, col = NULL, plot = TRUE, ...) {
 
+    which <- match.arg(which)
     plot <- as.logical(plot[1L])
     stopifnot("argument 'plot' must evaluate to TRUE or FALSE" = isTRUE(plot) || isFALSE(plot))
     if (isTRUE(plot)) plot <- "tinyplot"
@@ -198,7 +201,7 @@ plot_distribution_tinyplot <- function(data, dist_type = c("discrete", "continuo
     }
 
     ## Setting up facet arguments and legend if required
-    facet.args <- if (is.null(facet.args)) list(labeller = lab_fn) else c(as.list(facet.args), list(labeller = lab_fn))
+    facet.args <- if (is.null(facet.args)) list(free = TRUE, labeller = lab_fn) else c(as.list(facet.args), list(free = TRUE, labeller = lab_fn))
     if (!isFALSE(legend)) legend <- c(as.list(legend), labeller = lab_fn, title = ltitle)
 
     ## Setting up reference lines to be used for plotting via the draw = ... argument
@@ -252,34 +255,50 @@ plot_distribution_base <- function(data, dist_type = c("discrete", "continuous",
 
     ## Plot type
     if (dist_type == "continuous") {
+        ## Helper function for drawing 
+        draw_plot <- function(d, ylab) {
+            ## Restructuring data set
+            tmp <- split(d, d$label)
+            x   <- tmp[[1L]]$x
+            n   <- sapply(tmp, function(x) x$label[1L])
+            p   <- do.call(cbind, lapply(setNames(tmp, n), function(x) x[, which]))
+
+            ## ylim null? Take range
+            if (is.null(ylim)) ylim <- range(d[, grep(which, names(d), value = TRUE)], na.rm = TRUE)
+
+            ## Plotting: base plot, adding horizontal reference lines, add matplot
+            plot(NA, xlim = xlim, ylim = ylim, main = main, xlab = xlab, ylab = ylab)
+            if (which %in% c("pdf", "cdf")) abline(h = if (which == "pdf") 0 else 0:1, col = "gray50", lty = 3, lwd = lwd)
+            matplot(x, p, type = type, lty = lty, lwd = lwd, add = TRUE, col = col)
+
+            ## Adding legend
+            if (!is.null(legend)) {
+                legend(legend, legend = lab_map, col = col, lty = lty, lwd = lwd, bty = "n", inset = c(0, 0.05))
+            }
+
+            ## Adding numeric approximations?
+            if (paste0("num_", which) %in% names(d)) {
+                num_col <- if (is.null(list(...)$num_col)) "gray50" else list(...)$num_col
+                num_lwd <- if (is.null(list(...)$num_lwd)) 2 else list(...)$num_lwd
+                num_lty <- if (is.null(list(...)$num_lty)) 3 else list(...)$num_lty
+                for (rec in tmp) {
+                    lines(x = x, y = rec[[paste0("num_", which)]],
+                          col = num_col, lwd = num_lwd, lty = num_lty)
+                }
+            }
+        }
+
         if (is.null(type)) type <- "l"
         if (is.null(lty))  lty  <- 1L
 
-        ## Restructuring data set
-        tmp <- split(data, data$label)
-        x   <- tmp[[1L]]$x
-        n   <- sapply(tmp, function(x) x$label[1L])
-        p   <- do.call(cbind, lapply(setNames(tmp, n), function(x) x[, which]))
-
-        ## Plotting: base plot, adding horizontal reference lines, add matplot
-        plot(NA, xlim = xlim, ylim = ylim, main = main, xlab = xlab, ylab = ylab)
-        if (which %in% c("pdf", "cdf")) abline(h = if (which == "pdf") 0 else 0:1, col = "gray50", lty = 3, lwd = lwd)
-        matplot(x, p, type = type, lty = lty, lwd = lwd, add = TRUE, col = col)
-
-        ## Adding legend
-        if (!is.null(legend)) {
-            legend(legend, legend = lab_map, col = col, lty = lty, lwd = lwd, bty = "n", inset = c(0, 0.05))
-        }
-
-        ## Adding numeric approximations?
-        if (paste0("num_", which) %in% names(data)) {
-            num_col <- if (is.null(list(...)$num_col)) "gray50" else list(...)$num_col
-            num_lwd <- if (is.null(list(...)$num_lwd)) 2 else list(...)$num_lwd
-            num_lty <- if (is.null(list(...)$num_lty)) 3 else list(...)$num_lty
-            for (rec in tmp) {
-                lines(x = x, y = rec[[paste0("num_", which)]],
-                      col = num_col, lwd = num_lwd, lty = num_lty)
-            }
+        # pdf/cdf: one single plot
+        if (which %in% c("pdf", "cdf")) {
+            draw_plot(data, ylab = ylab)
+        # score: plot one derivative at a time
+        } else if (which %in% c("score", "hessian")) {
+            for (p in levels(data$parameter)) draw_plot(subset(data, parameter == p), sprintf("%s (%s)", ylab, p))
+        } else {
+            stop("base plotting method for which = \"", which, "\" not implemented yet")
         }
 
     } else {
@@ -291,13 +310,6 @@ plot_distribution_base <- function(data, dist_type = c("discrete", "continuous",
 ## TODO: Needs to be adjusted for 'Empirical'
 ## Auxilary function creating the labels for the plot legend
 params2labels <- function(d, digits = 3L) {
-    ## TODO: Remove
-    ##### Calculating long format
-    ###nam <- if (!is.null(names(x))) {
-    ###    sprintf("%s: %s", names(x), format(x))
-    ###} else {
-    ###    format(x)
-    ###}
     x <- apply(as.matrix(d), MARGIN = 2L, function(y) format(y, digits = digits))
     if (!is.matrix(x)) x <- as.matrix(t(x))
     x <- apply(x, MARGIN = 1L, paste, collapse = ", ")
@@ -308,8 +320,8 @@ params2labels <- function(d, digits = 3L) {
 
 ## Prepare long-format data.frame with cdf/pdf used for plotting
 prepare_tinyplot_cdfpdf <- function(d, at, labels, which = c("pdf", "cdf"), add_approx = FALSE) {
-    which  <- match.arg(which) # Just to be on the safe side
-    labels <- params2labels(d) # Labels for legend
+    which  <- match.arg(which)
+    labels <- params2labels(d)
 
     ## Evaluate pdf()/cdf() for distribution(s) 'd'
     res    <- get(which)(d, at, elementwise = FALSE, drop = FALSE)
@@ -326,30 +338,33 @@ prepare_tinyplot_cdfpdf <- function(d, at, labels, which = c("pdf", "cdf"), add_
         res[[paste0("num_", which)]] <- as.vector(t(num_res))
     }
 
-
     names(res) <- gsub("value$", which, names(res))
     return(res)
 }
 
 ## Prepare long-format data.frame with score used for plotting
-prepare_tinyplot_score <- function(d, at, add_approx = FALSE) {
-    labels <- params2labels(d) # Labels for legend
+prepare_tinyplot_scorehessian <- function(d, at, which = c("score", "hessian"), add_approx = FALSE) {
+    which  <- match.arg(which)
+    labels <- params2labels(d)
 
     ## Helper function; evaluate score function for all distributions 'd'
     ## at one specific 'x', convert result into long-format data.frame.
     getdf <- function(x, d, labels) {
-        res <- score(d, x) # Score or hessian matrix
-        data.frame(value     = as.vector(res),
-                   x         = x,
-                   parameter = factor(rep(colnames(res), each = nrow(res))),
-                   id        = factor(rep(seq_along(labels), each = length(at))),
-                   label     = rep(labels, times = ncol(res)))
+        mat <- get(which)(d, x) # Score or hessian matrix
+        res <- data.frame(value     = as.vector(mat),
+                          x         = x,
+                          parameter = factor(rep(colnames(mat),     each = nrow(mat))),
+                          id        = factor(rep(seq_along(labels), times = ncol(mat))),
+                          label     = rep(labels,                   times = ncol(mat)))
+        if (add_approx) res$num_value <- as.vector(get(paste(which, "distribution", sep = "."))(d, x))
+        return(res)
     }
 
+    ## Calculate score one x 'at' a time
     res <- lapply(at, getdf, d = d, labels = labels)
     res <- do.call(rbind, res)
-    names(res)[1L] <- "score"
 
+    names(res) <- gsub("value$", which, names(res))
     return(res)
 }
 
