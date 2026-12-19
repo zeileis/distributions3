@@ -222,6 +222,7 @@ plot_distribution_tinyplot <- function(data,
                                        lwd = NULL, lty = 1, type = NULL, draw = NULL, dodge = 0.1,
                                        ref = TRUE, ref_col = 1, ref_lwd = 2, ref_lty = 3,
                                        legend = TRUE, ltitle = NULL, formula = NULL,
+                                       nmax = 15L,
                                        facet = NULL, facet.args = NULL, theme = NULL, ...) {
 
 
@@ -230,8 +231,18 @@ plot_distribution_tinyplot <- function(data,
 
     ## Setting up formula and faceting if required
     if (is.null(formula)) {
-        f <- if (nlevels(data$id) == 1L) paste(names(data)[1L], "~ x") else paste(names(data)[1L], "~ x | id")
+        if (nlevels(data$id) == 1L) {
+            f <- paste(names(data)[1L], "~ x")
+        } else if (nlevels(data$id) > nmax && all(data$continuity == "continuous")) {
+            f <- paste(names(data)[1L], "~ x | as.numeric(id)")
+        } else if (nlevels(data$id) > nmax && is.numeric(dodge) && all(data$continuity == "discrete")) {
+            f <- paste(names(data)[1L], "~ x | id")
+            dodge <- FALSE
+        } else {
+            f <- paste(names(data)[1L], "~ x | id")
+        }
         formula <- as.formula(f)
+        print(formula)
     }
     if (is.null(facet) && "parameter" %in% names(data)) {
         facet <- as.formula("~ parameter")
@@ -247,14 +258,18 @@ plot_distribution_tinyplot <- function(data,
     }
 
     ## Setting up facet arguments and legend if required
+    nx <- nlevels(data$id)
     if (is.null(facet.args)) {
-        facet.args <- list(free = TRUE, labeller = lab_fn)
+        facet.args <- list(free = TRUE, labeller = if (nx <= nmax) lab_fn else NULL)
     } else {
         if (!"free" %in% names(facet.args))     facet.args$free     <- TRUE
-        if (!"labeller" %in% names(facet.args)) facet.args$labeller <- lab_fn
+        if (!"labeller" %in% names(facet.args) && nx <= nmax) facet.args$labeller <- lab_fn
     }
-    if (!isFALSE(legend)) legend <- c(as.list(legend), labeller = lab_fn, title = ltitle)
-
+    legend <- if (!isFALSE(legend) && nx <= nmax) {
+        c(as.list(legend), labeller = lab_fn, title = ltitle)
+    } else {
+        c(as.list(legend), labeller = NULL, title = "index")
+    }
 
     ## Setting up dodging (only if continuous AND number of distributions is > 1),
     ## height of reference lines if requested, as well as the default tinyplot plot type.
