@@ -3,12 +3,11 @@
 # TODO: Originally written for managing pdf plots, thus the name.
 #       Currently doing all plots (pdf, cdf, score, hessian) using
 #       this type -> Consider renaming
-type_pdf <- function(fg = TRUE, dodge = 0, fixed.dodge = TRUE,
+#
+# Continuous data: lines.
+# Discrete data:   stems, drawn underneath, then points.
+type_pdf <- function(dodge = 0, fixed.dodge = TRUE,
                      clim = c(0.5, 2.5), xlevels = NULL, xord = NULL) {
-
-  stopifnot(
-    "argument 'fg' must be TRUE or FALSE" = isTRUE(fg) || isFALSE(fg)
-  )
 
   ## Sub-types. Each has a data() step, which configures the tinyplot
   ## settings environment, and a draw() step, which tinyplot calls per group.
@@ -19,14 +18,14 @@ type_pdf <- function(fg = TRUE, dodge = 0, fixed.dodge = TRUE,
                                    fixed.dodge = fixed.dodge,
                                    xlevels = xlevels, xord = xord)
 
-  t_stems <- tinyplot::type_lines(type = "h", dodge = dodge,
-                                  fixed.dodge = fixed.dodge,
-                                  xlevels = xlevels, xord = xord)
+  ## Stems use the already dodged coordinates of t_disc, so only t_disc$data()
+  ## is run (it applies the dodging once).
+  t_stems <- tinyplot::type_lines(type = "h")
 
   ## Mutable state set by data() and read by draw(). tinyplot calls data()
   ## once per plot, before any draw() call.
   state <- new.env(parent = emptyenv())
-  state$draw <- if (fg) t_disc$draw else function(...) invisible(NULL)
+  state$draw <- t_cont$draw
 
   ## Determine the distribution type from the data frame passed to tinyplot()
   get_mode <- function(settings) {
@@ -39,34 +38,16 @@ type_pdf <- function(fg = TRUE, dodge = 0, fixed.dodge = TRUE,
   data <- function(settings, ...) {
     mode <- get_mode(settings)
 
-    if (fg) {
-      ## Foreground:
-      ## - continuous -> lines
-      ## - discrete (or mixed) -> points
-      if (mode == "continuous") {
-        settings$type <- "l"
-        t_cont$data(settings, ...)
-        state$draw    <- t_cont$draw
-      } else {
-        settings$type <- "p"
-        t_disc$data(settings, ...)
-        state$draw    <- t_disc$draw
-      }
+    if (mode == "continuous") {
+      settings$type <- "l"
+      t_cont$data(settings, ...)
+      state$draw    <- t_cont$draw
     } else {
-      ## Background
-      ## - continuous -> nothing
-      ## - discrete (or mixed) -> stems (vertical lines)
-      if (mode == "continuous") {
-        state$draw <- function(...) invisible(NULL)
-      } else {
-        if (dodge > 0) {
-            t_stems$data(settings, ...)
-            state$draw <- function(...) {
-                t_stems$draw(...)
-            }
-        } else {
-            state$draw <- function(...) invisible(NULL)
-        }
+      settings$type <- "p"
+      t_disc$data(settings, ...)
+      state$draw <- function(...) {
+        t_stems$draw(...)
+        t_disc$draw(...)
       }
     }
 
@@ -75,7 +56,7 @@ type_pdf <- function(fg = TRUE, dodge = 0, fixed.dodge = TRUE,
 
   draw <- function(...) state$draw(...)
 
-  out <- list(data = data, draw = draw, name = if (fg) "pdf_fg" else "pdf_bg")
+  out <- list(data = data, draw = draw, name = "pdf")
   class(out) <- "tinyplot_type"
   return(out)
 }

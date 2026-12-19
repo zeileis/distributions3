@@ -260,17 +260,13 @@ plot_distribution_tinyplot <- function(data,
     ## height of reference lines if requested, as well as the default tinyplot plot type.
     dodge <- if (all(data$continuity == "continuous") || nlevels(data$id) == 1) 0 else dodge
     href  <- if (!ref) NULL else switch(which, "pdf" = 0, "cdf" = 0:1, NULL)
-    type  <- if (is.null(type)) type_pdf(fg = TRUE, dodge = dodge) else type
+    type  <- if (is.null(type)) type_pdf(dodge = dodge) else type
 
-    ## Default 'draw' method
-    if (is.null(draw)) {
-        draw <- function(x, col, lwd, lty, draw, dodge, ...) {
-            ## Reference lines
-            for (h in x) tinyplot::tinyplot_add(type = tinyplot::type_hline(h = h), col = col, lwd = lwd, lty = lty)
-            ## 'Background' (stems)
-            tinyplot::tinyplot_add(type = type_pdf(fg = FALSE, dodge = dodge))
-        }
-        draw <-  bquote(.(draw)(.(href), .(ref_col), .(ref_lwd), .(ref_lty), .(draw), .(dodge)))
+    ## Default 'draw' method: reference lines via base graphics, drawn per facet
+    ## underneath the foreground. Using tinyplot_add() here fails with free facets.
+    ## Stems are drawn by type_pdf() itself.
+    if (is.null(draw) && !is.null(href)) {
+        draw <- bquote(graphics::abline(h = .(href), col = .(ref_col), lwd = .(ref_lwd), lty = .(ref_lty)))
     }
 
     ## Plotting; the default type_pdf() is handling discrete, continuous, mixed distributions
