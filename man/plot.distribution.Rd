@@ -13,7 +13,11 @@
   ylab = NULL,
   main = NULL,
   type = NULL,
+  dodge = TRUE,
   ref = TRUE,
+  ref_col = "gray50",
+  ref_lwd = 2,
+  ref_lty = 3,
   legend = TRUE,
   ltitle = NULL,
   col = NULL,
@@ -42,7 +46,14 @@ based on the plot type (\code{which}).}
 \item{type}{either \code{NULL} or a tinyplot type, only used when plotting
 tinyplot graphics. By default (\code{NULL}) \link{type_pdf} is used.}
 
+\item{dodge}{logical or single numeric value in \verb{[0, 0.2]}. Used for plotting
+stems for discrete cases, defaulting to \code{TRUE} (equivalent to \code{dodge = 0.1}).
+\code{FALSE} suppresses the stems, numeric values allow to adjust the dodging.}
+
 \item{ref}{logical. Should horizontal reference lines be plotted?}
+
+\item{ref_col, ref_lwd, ref_lty}{color, line width, and line style of the reference lines
+used for plotting if \code{ref = TRUE}.}
 
 \item{legend}{logical. Should the legend be plotted?}
 

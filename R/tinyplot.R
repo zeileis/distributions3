@@ -284,12 +284,6 @@ plot_distribution_tinyplot <- function(data,
                    lwd    = lwd,    theme = theme,
                    draw   = draw), list(...))
     do.call(tinyplot::tinyplot, args)
-    return(3)
-
-    ## Plotting over with type 1
-    ## Setting up reference lines to be used for plotting via the ref = ... argument
-    #href  <- if (!ref) NULL else switch(which, "pdf" = 0, "cdf" = 0:1, NULL)
-    #tinyplot::tinyplot_add(formula, data = data, type = type1, facet.args = facet.args)
 
     ## Adding numeric approximations?
     if (paste0("num_", which) %in% names(data)) {
