@@ -12,15 +12,24 @@
 #' @param ylab `NULL` or character. If `NULL` the y-axis labels are chosen automatically.
 #' @param main `NULL` or character. Main title of the plot.
 #' @param type either `NULL` or a tinyplot type, only used when plotting
-#'        tinyplot graphics. By default (`NULL`) [distributions3::type_pdf] is used.
+#'        tinyplot graphics. By default (`NULL`) [distributions3::type_distribution] is used.
 #' @param dodge logical or single numeric value in `[0, 1.0]`. Used for plotting
 #'        stems for discrete cases, defaulting to `TRUE` (equivalent to `dodge = 0.5`).
 #'        `FALSE` suppresses the stems, numeric values allow to adjust the dodging.
+#' @param lwd numeric, default line width.
 #' @param ref logical. Should horizontal reference lines be plotted?
 #' @param ref_col,ref_lwd,ref_lty color, line width, and line style of the reference lines
 #'        used for plotting if `ref = TRUE`.
 #' @param legend logical. Should the legend be plotted?
-#' @param ltitle `NULL` or character, used as legend title for tinyplot based plots.
+#' @param ltitle `NULL`, character, or `NA`. If `NULL`, the title for the legend is
+#'        automatically generated. A character allows for a custom title whilst `NA` suppresses it.
+#' @param auc `NULL` or numeric. Used to colorize highlight sections (i.e., 'area under the curve').
+#'        A single numeric defines the upper limit, a vector of length two
+#'        specify the lower and upper limit for the area to be drawn. For continuous distributions
+#'        this is only used when the pdf or cdf is plotted.
+#' @param lower.tail logical, defaults to `TRUE`. Used only if `auc` is numeric of length 1 to
+#'        color the upper tail.
+#' @param alpha numeric value in `[0, 1]` used when coloring area under the curve (see `auc`).
 #' @param col `NULL` or a set of colors used for plotting.
 #' @param plot if `TRUE` (default) the results are plotted using tinyplot (if installed)
 #'        or R base graphics. When set `FALSE` no plot is created, but the data set
@@ -32,16 +41,20 @@
 plot.distribution <- function(x, which = c("pdf", "cdf", "score", "hessian"),
                               xlim = NULL, ylim = NULL,
                               xlab = NULL, ylab = NULL, main = NULL,
-                              type = NULL, dodge = TRUE,
+                              type = NULL, dodge = TRUE, lwd = 2,
                               ref = TRUE, ref_col = "gray50", ref_lwd = 2, ref_lty = 3,
                               legend = TRUE, ltitle = NULL,
-                              col = NULL, plot = TRUE, facet.args = NULL, ...) {
+                              auc = NULL, lower.tail = TRUE, alpha = 0.2,
+                              col = NULL, plot = TRUE, facet = NULL, facet.args = NULL, ...) {
 
     ## Input/sanity checks
-    which <- match.arg(which)
-    ref   <- as.logical(ref)[1L]
+    which      <- match.arg(which)
+    ref        <- as.logical(ref)[1L]
+    lower.tail <- as.logical(lower.tail)[1L]
     plot  <- if (is.character(plot)) match.arg(tolower(plot), c("base", "tinyplot")) else as.logical(plot[1L])
     dodge <- if (is.numeric(dodge)) dodge[1L] else as.logical(dodge)[1L]
+    if (!is.null(auc)) as.numeric(auc)
+
     stopifnot(
         "argument 'plot' must evaluate to TRUE, FALSE, \"base\" or \"tinyplot\"" =
             isTRUE(plot) || isFALSE(plot) || plot %in% c("base", "tinyplot"),
@@ -50,7 +63,12 @@ plot.distribution <- function(x, which = c("pdf", "cdf", "score", "hessian"),
             isTRUE(dodge) || isFALSE(dodge) || (is.numeric(dodge) && length(dodge) == 1L),
         "argument 'dodge', when set to numeric, must be in the range [0, 1.0]" =
             is.logical(dodge) || (dodge >= 0 && dodge <= 1),
-        "argument 'ref' must evaluate to TRUE or FALSE" = isTRUE(ref) || isFALSE(ref)
+        "argument 'ref' must evaluate to TRUE or FALSE" = isTRUE(ref) || isFALSE(ref),
+        "argument 'auc' must be NULL or numeric vector of length 1 or 2" =
+            is.null(auc) || (is.numeric(auc) && length(auc) %in% 1:2),
+        "argument 'lower.tail' must evaluate to TRUE or FALSE" = isTRUE(lower.tail) || isFALSE(lower.tail),
+        "argument 'alpha' must be a single numeric in range [0, 1]" =
+            is.numeric(alpha) && alpha >= 0 && alpha <= 1
     )
 
     ## If plot is not FALSE, automatically detect which 'engine' to use
@@ -85,13 +103,20 @@ plot.distribution <- function(x, which = c("pdf", "cdf", "score", "hessian"),
         "mixed"
     }
 
+    ## Completing and checking 'auc'. In case of continuous distributions
+    ## auc is set to NULL if which is not pdf or cdf.
+    if (dist_type == "continuous" && !grepl("^(cdf|pdf)$", which)) auc <- NULL
+    if (is.numeric(auc) && length(auc) == 1L) { auc <- if (lower.tail) c(-Inf, auc) else c(auc, Inf) }
+    if (is.numeric(auc) && diff(auc) <= 0) stop("argument 'auc' misspecified, results in difference of <= 0")
+
     ## x limits
     if (is.null(xlim)) {
         s <- support(x, drop = FALSE)
         s <- c(min(s[, 1], na.rm = TRUE), max(s[, 2], na.rm = TRUE))
 
-        q <- quantile(x, probs = c(0.001, 0.999), elementwise = FALSE, drop = FALSE)
-        q <- c(min(q[, 1], na.rm = TRUE), max(q[, 2], na.rm = TRUE))
+        q <- quantile(x, probs = c(0.01, 0.99), elementwise = FALSE, drop = FALSE)
+        ##q <- c(min(q[, 1], na.rm = TRUE), max(q[, 2], na.rm = TRUE))
+        q <- c(median(q[, 1], na.rm = TRUE), median(q[, 2], na.rm = TRUE))
 
         xlim <- matrix(c(s, q), ncol = 2, byrow = TRUE)
         xlim <- apply(xlim, MARGIN = 2, function(x) min(x[is.finite(x)]))
@@ -105,9 +130,9 @@ plot.distribution <- function(x, which = c("pdf", "cdf", "score", "hessian"),
     }
 
     ## Calculating dodge distance
-    dodge <- if (isTRUE(dodge)) 0.75 else dodge
+    dodge <- if (isTRUE(dodge)) 0.3 else dodge
     if (is.numeric(dodge)) {
-        dodge <- if (length(x) == 1) 0.1 else min(diff(at)) * dodge / (length(x) - 1)
+        dodge <- if (length(x) == 1) 0.1 else min(diff(at)) * dodge / (length(x) - 1) / 2
     }
 
     ## Preparing data (long format)
@@ -131,23 +156,28 @@ plot.distribution <- function(x, which = c("pdf", "cdf", "score", "hessian"),
     ## otherwise and the cdf() returned no values outside [0, 1]. For pdf
     ## we put the lower limit to 0 (or the minimum of what pdf() returned)
     if (is.null(ylim)) {
-        ylim <- if (which == "cdf") {
-            c(min(0, min(data[[which]], na.rm = TRUE)),
-              max(1, max(data[, grep(which, names(data), value = TRUE)], na.rm = TRUE)))
-        } else if (which == "pdf") {
-            c(min(0, min(data[[which]], na.rm = TRUE)),
+        ylim <- if (which == "pdf") {
+            c(min(0, min(data[, grep(which, names(data), value = TRUE)], na.rm = TRUE)),
               max(data[, grep(which, names(data), value = TRUE)], na.rm = TRUE))
+        } else if (which == "cdf") {
+            c(min(0, min(data[, grep(which, names(data), value = TRUE)], na.rm = TRUE)),
+              max(1, max(data[, grep(which, names(data), value = TRUE)], na.rm = TRUE)))
+        } else {
+            range(data[, grep(which, names(data), value = TRUE)], na.rm = TRUE)
         }
     }
 
     ## Setting up shared/common plotting arguments
-    args <- list(xlim   = xlim,   ylim  = ylim,
-                 xlab   = xlab,   ylab  = ylab,
-                 main   = main,   col   = col,
-                 type   = type,   dodge = dodge,
-                 ref = ref, ref_col = ref_col, ref_lwd = ref_lwd, ref_lty = ref_lty,
-                 legend = legend, ltitle = ltitle,
-                 facet.args = facet.args)
+    args <- list(xlim    = xlim,    ylim    = ylim,
+                 xlab    = xlab,    ylab    = ylab,
+                 main    = main,    col     = col,
+                 type    = type,    dodge   = dodge,
+                 lwd     = lwd,
+                 auc     = auc,     alpha   = alpha,
+                 ref     = ref,     ref_col = ref_col,
+                 ref_lwd = ref_lwd, ref_lty = ref_lty,
+                 legend  = legend,  ltitle  = ltitle,
+                 facet   = facet,   facet.args = facet.args)
 
     ## Setting up return object 
     attr(data, "plotargs") <- args
@@ -187,7 +217,12 @@ plot.distributions3_plt <- function(x, plot = TRUE, ...) {
     }
 
     args <- attr(x, "plotargs")
-    invisible(do.call(FUN, c(list(data = as.data.frame(x)), args, list(...))))
+
+    ## User args
+    uargs <- list(...)
+    for (n in names(uargs)) args[[n]] <- uargs[[n]]
+
+    invisible(do.call(FUN, c(list(data = as.data.frame(x)), args)))
 }
 
 #' @export
@@ -224,7 +259,7 @@ plot_distribution_tinyplot <- function(data,
                                        lwd = NULL, lty = 1, type = NULL, draw = NULL, dodge = 0.1,
                                        ref = TRUE, ref_col = 1, ref_lwd = 2, ref_lty = 3,
                                        legend = TRUE, ltitle = NULL, formula = NULL,
-                                       nmax = 10L,
+                                       nmax = 10L, auc = NULL, alpha = 0.2,
                                        facet = NULL, facet.args = NULL, theme = NULL, ...) {
 
 
@@ -263,7 +298,7 @@ plot_distribution_tinyplot <- function(data,
     if (is.null(facet.args)) {
         facet.args <- list(free = TRUE, labeller = if (nx <= nmax) lab_fn else NULL)
     } else {
-        if (!"free" %in% names(facet.args))     facet.args$free     <- TRUE
+        if (!"free" %in% names(facet.args))                   facet.args$free     <- TRUE
         if (!"labeller" %in% names(facet.args) && nx <= nmax) facet.args$labeller <- lab_fn
     }
     legend <- if (!isFALSE(legend) && nx <= nmax) {
@@ -274,16 +309,18 @@ plot_distribution_tinyplot <- function(data,
 
     ## Setting up dodging (only if continuous AND number of distributions is > 1),
     ## height of reference lines if requested, as well as the default tinyplot plot type.
-    if (!isFALSE(dodge)) {
+    if (identical(facet, "by")) {
+        dodge <- 0
+    } else if (!isFALSE(dodge)) {
         dodge <- if (identical(levels(data$continuity), "continuous") || nlevels(data$id) == 1) 0 else dodge
     }
     lwd   <- if (is.null(lwd) && identical(levels(data$continuity), "discrete")) 1 else lwd
     href  <- if (!ref) NULL else switch(which, "pdf" = 0, "cdf" = 0:1, NULL)
-    type  <- if (is.null(type)) type_pdf(dodge = dodge) else type
+    type  <- if (is.null(type)) type_distribution(dodge = dodge, auc = auc, alpha = alpha) else type
 
     ## Default 'draw' method: reference lines via base graphics, drawn per facet
     ## underneath the foreground. Using tinyplot_add() here fails with free facets.
-    ## Stems are drawn by type_pdf() itself.
+    ## Stems are drawn by type_distribution() itself.
     if (is.null(draw) && !is.null(href)) {
         draw <- bquote(graphics::abline(h = .(href), col = .(ref_col), lwd = .(ref_lwd), lty = .(ref_lty)))
     }
@@ -291,11 +328,11 @@ plot_distribution_tinyplot <- function(data,
     ## Adjusting x limits to give enough room for dodging
     xlim <- xlim + c(-1, 1) * dodge
 
-    ## Plotting; the default type_pdf() is handling discrete, continuous, mixed distributions
-    env <- environment()
+    ## Plotting; the default type_distribution() is handling discrete, continuous, mixed distributions
+    ## TODO: Done via do.call to get `draw` working
     args <- c(list(x = formula,
                    data = data,     facet = facet,
-                   type   = type,  main = main,
+                   type   = type,   main = main,
                    legend = legend, facet.args = facet.args,
                    xlim   = xlim,   ylim = ylim,
                    xlab   = xlab,   ylab = ylab,
@@ -311,8 +348,9 @@ plot_distribution_tinyplot <- function(data,
         num_lwd <- if (is.null(list(...)$num_lwd)) 2 else list(...)$num_lwd
         num_lty <- if (is.null(list(...)$num_lty)) 3 else list(...)$num_lty
         formula[[2L]] <- str2lang(paste0("num_", which))
-        tinyplot::tinyplot_add(formula, data = data, facet = facet, type = "l", legend = FALSE,
-                               palette = "Blues", lwd = num_lwd, lty = num_lty, facet.args = facet.args)
+        tinyplot::tinyplot_add(formula, data = data, facet = facet, legend = FALSE,
+                               type = tinyplot::type_lines(dodge = dodge),
+                               palette = gray.colors, lwd = num_lwd, lty = num_lty, facet.args = facet.args)
     }
 
 }
@@ -325,21 +363,40 @@ plot_distribution_base <- function(data,
                                    col = NULL, lty = 1L, lwd = 2L, pch = 1, cex = 1,
                                    type = NULL, dodge = 0.1, nmax = 10L,
                                    ref = TRUE, ref_col = 1, ref_lwd = 2, ref_lty = 3,
-                                   legend = TRUE, ...) {
+                                   legend = TRUE, ltitle = NULL,
+                                   auc = NULL, alpha = 0.2, ...) {
 
     if (isTRUE(legend)) legend <- "topleft"    ## Default legend position
     if (isFALSE(legend)) legend <- NULL        ## To be in line with tinyplot method
     which <- names(data)[1L]                   ## Main variable (i.e., 'which')
 
     if (is.null(col)) col <- hcl.colors(nlevels(data$id), "ag_Sunset")
+    col <- rep_len(col, nlevels(data$id))
 
     ## Setting up vector for the legend
     lab_map<- which(!duplicated(data$id))
     lab_map <- setNames(data$label[lab_map], data$id[lab_map])
 
 
+    ## Used to draw 'area under the curve'
+    draw_area <- function(x, y, auc, alpha, col = 2) {
+        if (!is.null(auc)) {
+            x   <- x[order(x)]
+            y   <- y[order(x)]
+
+            lo  <- max(auc[1L], min(x))
+            hi  <- min(auc[2L], max(x))
+            idx <- x >= lo & x <= hi
+            if (length(idx) == 0L) invisible(NULL)
+
+            polygon(c(x[idx], rev(x[idx])), c(y[idx], rep(0, length(y[idx]))),
+                col = adjustcolor(col, alpha.f = alpha), border = NA)
+        }
+    }
+
+
     ## Plot type
-    if (all(data$continuity == "continuous")) {
+    if (identical(levels(data$continuity), "continuous")) {
         ## Helper function for ref_ing 
         plotfun <- function(d, ylab) {
             ## Restructuring data set
@@ -353,6 +410,7 @@ plot_distribution_base <- function(data,
 
             ## Plotting: base plot, adding horizontal reference lines, add matplot
             plot(NA, xlim = xlim, ylim = ylim, main = main, xlab = xlab, ylab = ylab)
+            lapply(seq_along(tmp), function(i) draw_area(x = tmp[[i]]$x, y = tmp[[i]][[which]], auc = auc, alpha = alpha, col = col[i]))
 
             ## Reference lines
             if (ref && which %in% c("pdf", "cdf")) {
@@ -364,7 +422,7 @@ plot_distribution_base <- function(data,
 
             ## Adding legend
             if (!is.null(legend)) {
-                legend(legend, legend = lab_map, col = col, lty = lty, lwd = lwd, bty = "n", inset = c(0, 0.05))
+                legend(legend, title = ltitle, legend = lab_map, col = col, lty = lty, lwd = lwd, bty = "n", inset = c(0, 0.05))
             }
 
             ## Adding numeric approximations?
@@ -404,16 +462,26 @@ plot_distribution_base <- function(data,
         lty <- rep_len(lty, nx)
 
         ## Offset
-        offset <- if (nx <= nmax) (seq_len(nx) - mean(seq_len(nx))) * dodge else numeric(nx)
+        offset <- if (nx <= nmax) ((seq_len(nx) - 1) / (nx - 1) - 0.5) * 2 * dodge else numeric(nx)
 
         ## Helper functions for plotting
         plot_stems <- function(i) {
-            lines(tmp[[i]]$x + offset[i], tmp[[i]][[which]], type = "h", col = col[i],
-                  lwd = lwd[i], lty = lty[i])
+            x  <- tmp[[i]]$x     # original x
+            xo <- x + offset[i]  # offsetted (dodged) x
+            y  <- tmp[[i]][[which]]
+            for (j in seq_along(x)) {
+                cj <- if (!is.null(auc) && (x[j] < auc[1L] || x[j] > auc[2L])) "gray80" else col[i]
+                segments(x0 = xo[j], y0 = 0, x1 = xo[j], y1 = y[j], col = cj, lty = lty[i], lwd = lwd[i])
+            }
         }
         plot_points <- function(i) {
-            points(tmp[[i]]$x + offset[i], tmp[[i]][[which]], col = col[i],
-                   pch = pch[i], cex = cex[i])
+            x  <- tmp[[i]]$x     # original x
+            xo <- x + offset[i]  # offsetted (dodged) x
+            y  <- tmp[[i]][[which]]
+            for (j in seq_along(x)) {
+                cj <- if (!is.null(auc) && (x[j] < auc[1L] || x[j] > auc[2L])) "gray80" else col[i]
+                points(xo[j], y[j], col = cj, pch = pch[i], cex = cex[i])
+            }
         }
 
         ## Adjusting x limits to give enough room for dodging
@@ -429,6 +497,34 @@ plot_distribution_base <- function(data,
         ## Adding stems and points
         if (nx <= nmax) lapply(seq_along(tmp), plot_stems)
         lapply(seq_along(tmp), plot_points)
+
+        ## Adding numeric approximations?
+        if (paste0("num_", which) %in% names(data)) {
+            num_col <- if (is.null(list(...)$num_col)) "gray50" else list(...)$num_col
+            num_lwd <- if (is.null(list(...)$num_lwd)) 2 else list(...)$num_lwd
+            num_lty <- if (is.null(list(...)$num_lty)) 3 else list(...)$num_lty
+            num_col <- rep_len(num_col, nx)
+            num_lwd <- rep_len(num_lwd, nx)
+            num_lty <- rep_len(num_lty, nx)
+
+            plot_lines <- function(i) {
+                if ("parameter" %in% names(tmp[[i]])) {
+                    for (rec in split(tmp[[i]], tmp[[i]]$parameter)) {
+                        lines(rec$x + offset[i], rec[[which]], col = num_col[i],
+                              lty = num_lty[i], lwd = num_lwd[i])
+                    }
+                } else {
+                    lines(tmp[[i]]$x + offset[i], tmp[[i]][[which]], col = num_col[i],
+                          lty = num_lty[i], lwd = num_lwd[i])
+                }
+            }
+            lapply(seq_along(tmp), plot_lines)
+        }
+
+        ## Adding legend
+        if (!is.null(legend)) {
+            legend(legend, title = ltitle, legend = lab_map, col = col, lty = lty, lwd = lwd, bty = "n", inset = c(0, 0.05))
+        }
     }
 }
 
@@ -436,7 +532,7 @@ plot_distribution_base <- function(data,
 ## TODO: Needs to be adjusted for 'Empirical'
 ## Auxilary function creating the labels for the plot legend
 params2labels <- function(d, digits = 3L) {
-    x <- apply(as.matrix(d), MARGIN = 2L, function(y) format(y, digits = digits))
+    x <- apply(as.matrix(d), MARGIN = 2L, function(y) format(y, digits = digits, scientific = FALSE))
     if (!is.matrix(x)) x <- as.matrix(t(x))
     x <- apply(x, MARGIN = 1L, paste, collapse = ", ")
     if (!is.null(names(d))) x <- sprintf("%s (%s)", x, names(d))
@@ -501,7 +597,13 @@ prepare_tinyplot_scorehessian <- function(d, at, which = c("score", "hessian"), 
                           parameter  = factor(rep(colnames(mat),     each = nrow(mat))),
                           id         = factor(rep(seq_along(labels), times = ncol(mat))),
                           label      = rep(labels,                   times = ncol(mat)))
-        if (isTRUE(add_approx)) res$num_value <- as.vector(get(paste(which, "distribution", sep = "."))(d, x, drop = FALSE))
+
+        ## Only take the parameters returned by the analytic solution. E.g.,
+        ## Bernoulli has 'size' and 'p' but only 'p' is populated.
+        if (isTRUE(add_approx)) {
+            app <- get(paste(which, "distribution", sep = "."))(d, x, drop = FALSE)
+            res$num_value <- as.vector(app[, colnames(mat), drop = FALSE])
+        }
         return(res)
     }
 

@@ -14,14 +14,19 @@
   main = NULL,
   type = NULL,
   dodge = TRUE,
+  lwd = 2,
   ref = TRUE,
   ref_col = "gray50",
   ref_lwd = 2,
   ref_lty = 3,
   legend = TRUE,
   ltitle = NULL,
+  auc = NULL,
+  lower.tail = TRUE,
+  alpha = 0.2,
   col = NULL,
   plot = TRUE,
+  facet = NULL,
   facet.args = NULL,
   ...
 )
@@ -44,11 +49,13 @@ based on the plot type (\code{which}).}
 \item{main}{\code{NULL} or character. Main title of the plot.}
 
 \item{type}{either \code{NULL} or a tinyplot type, only used when plotting
-tinyplot graphics. By default (\code{NULL}) \link{type_pdf} is used.}
+tinyplot graphics. By default (\code{NULL}) \link{type_distribution} is used.}
 
-\item{dodge}{logical or single numeric value in \verb{[0, 0.2]}. Used for plotting
-stems for discrete cases, defaulting to \code{TRUE} (equivalent to \code{dodge = 0.1}).
+\item{dodge}{logical or single numeric value in \verb{[0, 1.0]}. Used for plotting
+stems for discrete cases, defaulting to \code{TRUE} (equivalent to \code{dodge = 0.5}).
 \code{FALSE} suppresses the stems, numeric values allow to adjust the dodging.}
+
+\item{lwd}{numeric, default line width.}
 
 \item{ref}{logical. Should horizontal reference lines be plotted?}
 
@@ -57,7 +64,18 @@ used for plotting if \code{ref = TRUE}.}
 
 \item{legend}{logical. Should the legend be plotted?}
 
-\item{ltitle}{\code{NULL} or character, used as legend title for tinyplot based plots.}
+\item{ltitle}{\code{NULL}, character, or \code{NA}. If \code{NULL}, the title for the legend is
+automatically generated. A character allows for a custom title whilst \code{NA} suppresses it.}
+
+\item{auc}{\code{NULL} or numeric. Used to colorize highlight sections (i.e., 'area under the curve').
+A single numeric defines the upper limit, a vector of length two
+specify the lower and upper limit for the area to be drawn. For continuous distributions
+this is only used when the pdf or cdf is plotted.}
+
+\item{lower.tail}{logical, defaults to \code{TRUE}. Used only if \code{auc} is numeric of length 1 to
+color the upper tail.}
+
+\item{alpha}{numeric value in \verb{[0, 1]} used when coloring area under the curve (see \code{auc}).}
 
 \item{col}{\code{NULL} or a set of colors used for plotting.}
 
