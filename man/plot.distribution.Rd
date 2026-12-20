@@ -28,6 +28,7 @@
   plot = TRUE,
   facet = NULL,
   facet.args = NULL,
+  length.out = 150L,
   ...
 )
 }
@@ -85,6 +86,9 @@ used for plotting is returned. Can be set to \code{"base"} or \code{"tinyplot"} 
 force using base graphics or tinyplot.}
 
 \item{facet.args}{\code{NULL} or list forwarded to tinyplot (only used for tinyplot based plots).}
+
+\item{length.out}{positive integer, only used when plotting continuous distributions.
+Defines at how many points the function is evaluated.}
 }
 \description{
 Plot Method for Distribution Objects

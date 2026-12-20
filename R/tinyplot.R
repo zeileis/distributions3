@@ -36,6 +36,8 @@
 #'        used for plotting is returned. Can be set to `"base"` or `"tinyplot"` to
 #'        force using base graphics or tinyplot.
 #' @param facet.args `NULL` or list forwarded to tinyplot (only used for tinyplot based plots).
+#' @param length.out positive integer, only used when plotting continuous distributions.
+#'        Defines at how many points the function is evaluated.
 #'
 #' @export
 plot.distribution <- function(x, which = c("pdf", "cdf", "score", "hessian"),
@@ -45,14 +47,16 @@ plot.distribution <- function(x, which = c("pdf", "cdf", "score", "hessian"),
                               ref = TRUE, ref_col = "gray50", ref_lwd = 2, ref_lty = 3,
                               legend = TRUE, ltitle = NULL,
                               auc = NULL, lower.tail = TRUE, alpha = 0.2,
-                              col = NULL, plot = TRUE, facet = NULL, facet.args = NULL, ...) {
+                              col = NULL, plot = TRUE, facet = NULL, facet.args = NULL,
+                              length.out = 150L, ...) {
 
     ## Input/sanity checks
     which      <- match.arg(which)
     ref        <- as.logical(ref)[1L]
     lower.tail <- as.logical(lower.tail)[1L]
-    plot  <- if (is.character(plot)) match.arg(tolower(plot), c("base", "tinyplot")) else as.logical(plot[1L])
-    dodge <- if (is.numeric(dodge)) dodge[1L] else as.logical(dodge)[1L]
+    plot       <- if (is.character(plot)) match.arg(tolower(plot), c("base", "tinyplot")) else as.logical(plot[1L])
+    dodge      <- if (is.numeric(dodge)) dodge[1L] else as.logical(dodge)[1L]
+    length.out <- as.integer(length.out)[1L]
     if (!is.null(auc)) as.numeric(auc)
 
     stopifnot(
@@ -68,7 +72,9 @@ plot.distribution <- function(x, which = c("pdf", "cdf", "score", "hessian"),
             is.null(auc) || (is.numeric(auc) && length(auc) %in% 1:2),
         "argument 'lower.tail' must evaluate to TRUE or FALSE" = isTRUE(lower.tail) || isFALSE(lower.tail),
         "argument 'alpha' must be a single numeric in range [0, 1]" =
-            is.numeric(alpha) && alpha >= 0 && alpha <= 1
+            is.numeric(alpha) && alpha >= 0 && alpha <= 1,
+        "argument 'length.out' must be a single positive numeric" =
+            is.numeric(length.out) && length(length.out) == 1L && length.out > 0
     )
 
     ## If plot is not FALSE, automatically detect which 'engine' to use
@@ -126,7 +132,7 @@ plot.distribution <- function(x, which = c("pdf", "cdf", "score", "hessian"),
     at <- if (dist_type == "discrete") {
         seq.int(xlim[1], xlim[2], by = 1L)
     } else {
-        seq(xlim[1], xlim[2], length.out = 201)
+        seq(xlim[1], xlim[2], length.out = length.out)
     }
 
     ## Calculating dodge distance
@@ -222,6 +228,11 @@ plot.distributions3_plt <- function(x, plot = TRUE, ...) {
     uargs <- list(...)
     for (n in names(uargs)) args[[n]] <- uargs[[n]]
 
+    ## Completing auc if specified
+    if (!is.null(args$auc) && length(args$auc) == 1L) {
+        args$auc <- if (isFALSE(args$lower.tail)) c(args$auc, Inf) else c(-Inf, args$auc)
+    }
+
     invisible(do.call(FUN, c(list(data = as.data.frame(x)), args)))
 }
 
@@ -237,7 +248,7 @@ as.data.frame.distributions3_plt <- function(x, ...) {
 tinyplot.distribution <- function(x, which = c("pdf", "cdf", "score", "hessian"),
                               xlim = NULL, ylim = NULL,
                               xlab = NULL, ylab = NULL, main = NULL,
-                              type = NULL, legend = NULL, col = NULL, plot = TRUE, ...) {
+                              type = NULL, legend = TRUE, col = NULL, plot = TRUE, ...) {
 
     which <- match.arg(which)
     plot  <- as.logical(plot[1L])
@@ -303,8 +314,10 @@ plot_distribution_tinyplot <- function(data,
     }
     legend <- if (!isFALSE(legend) && nx <= nmax) {
         c(as.list(legend), labeller = lab_fn, title = ltitle)
-    } else {
+    } else if (!isFALSE(legend)) {
         c(as.list(legend), labeller = NULL, title = "index")
+    } else {
+        legend
     }
 
     ## Setting up dodging (only if continuous AND number of distributions is > 1),
