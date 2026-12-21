@@ -70,21 +70,19 @@ type_distribution <- function(dodge = 0, fixed.dodge = TRUE, auc = NULL, alpha =
 
   ## Mutable state set by data() and read by draw(). tinyplot calls data()
   ## once per plot, before any draw() call.
-  state      <- new.env(parent = emptyenv())
-  state$draw <- t_cont$draw
+  state           <- new.env(parent = emptyenv())
+  state$draw      <- t_cont$draw
 
   ## Determine the distribution type from the data frame passed to tinyplot()
   get_mode <- function(settings) {
     d <- settings$data
-    if (!is.data.frame(d) || !("continuity" %in% names(d))) return("continuous")
-    cont <- levels(d$continuity)
-    if (length(cont) == 1L) cont else "mixed"
+    if (!is.data.frame(d) || is.null(attr(d, "dist_type"))) return("continuous")
+    attr(d, "dist_type")
   }
 
   data <- function(settings, ...) {
-    mode <- get_mode(settings)
 
-    if (mode == "continuous") {
+    if (get_mode(settings) == "continuous") {
       ## Continuous case
       settings$type <- "l"
 

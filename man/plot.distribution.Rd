@@ -15,12 +15,12 @@
   type = NULL,
   dodge = TRUE,
   lwd = 2,
+  legend = TRUE,
+  ltitle = NULL,
   ref = TRUE,
   ref_col = "gray50",
   ref_lwd = 1.5,
   ref_lty = 1,
-  legend = TRUE,
-  ltitle = NULL,
   auc = NULL,
   lower.tail = TRUE,
   alpha = 0.2,
@@ -28,7 +28,7 @@
   plot = TRUE,
   facet = NULL,
   facet.args = NULL,
-  length.out = 150L,
+  length.out = 201L,
   class = NULL,
   ...
 )
@@ -59,16 +59,16 @@ stems for discrete cases, defaulting to \code{TRUE} (equivalent to \code{dodge =
 
 \item{lwd}{numeric, default line width.}
 
+\item{legend}{logical (should a legend be plotted?) or list as used by tinyplot. E.g.,
+\code{list(title = ...)} allows to specify a custom title. The legend is suppressed if
+there is only one distribution.}
+
+\item{ltitle}{NULL or character, legend title used when a legend is drawn. \code{NA} will suppress the title.}
+
 \item{ref}{logical. Should horizontal reference lines be plotted?}
 
 \item{ref_col, ref_lwd, ref_lty}{color, line width, and line style of the reference lines
 used for plotting if \code{ref = TRUE}.}
-
-\item{legend}{logical. Should the legend be plotted? If \code{x} is a single distribution,
-the legend is suppressed.}
-
-\item{ltitle}{\code{NULL}, character, or \code{NA}. If \code{NULL}, the title for the legend is
-automatically generated. A character allows for a custom title whilst \code{NA} suppresses it.}
 
 \item{auc}{\code{NULL} or numeric. Used to colorize highlight sections (i.e., 'area under the curve').
 A single numeric defines the upper limit, a vector of length two
@@ -89,8 +89,8 @@ force using base graphics or tinyplot.}
 
 \item{facet.args}{\code{NULL} or list forwarded to tinyplot (only used for tinyplot based plots).}
 
-\item{length.out}{positive integer, only used when plotting continuous distributions.
-Defines at how many points the function is evaluated.}
+\item{length.out}{positive integer, only used when plotting multiple continuous/mixed distributions.
+Defines at how many support points along the x-axis are used, defaults to 201L.}
 
 \item{class}{\code{NULL}, \code{"data.frame"}, or \code{"tibble"}. If \code{NULL} (default), a
 tibble data frame will be returned when \code{plot = FALSE} and tibble is loaded,
@@ -98,4 +98,9 @@ else a data frame.}
 }
 \description{
 Plot Method for Distribution Objects
+}
+\details{
+\itemize{
+\item \code{legend}: Foo bar
+}
 }

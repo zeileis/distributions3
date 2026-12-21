@@ -1265,3 +1265,8 @@ deriv2.distribution <- function(d, x, which = NULL, order = 1:2, drop = TRUE, ex
   if (length(rval) == 1L) rval <- rval[[1L]]
   return(rval)
 }
+
+
+#' @exportS3Method rep distribution
+rep.distribution <- function(x, ...) x[rep(seq_along(x), ...)]
+
