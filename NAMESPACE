@@ -716,6 +716,7 @@ importFrom(stats,
   uniroot
 )
 importFrom(utils,
+  getFromNamespace,
   getS3method,
   head
 )

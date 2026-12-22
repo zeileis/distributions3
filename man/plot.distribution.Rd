@@ -123,7 +123,6 @@ Plot Method for Distribution Objects
 }
 \details{
 \itemize{
-\item legend: Explain how the legend works
-\item TODO: explain standard behavior
+\item TODO: explain standard behavior.
 }
 }

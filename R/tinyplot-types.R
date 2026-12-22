@@ -1,46 +1,44 @@
 
-# Custom type for distribution plots.
-# TODO: Originally written for managing pdf plots, thus the name.
-#       Currently doing all plots (pdf, cdf, score, hessian) using
-#       this type -> Consider renaming
-#
-# Continuous data: lines.
-# Discrete data:   stems, drawn underneath, then points.
+## Keep only the rows 'idx' of the per-point arguments; vectors of length 1
+## (e.g. a single colour or line width) are left unchanged.
+## Used for both, plot = "tinyplot" and plot = "base"
+type_distribution_subset_args <- function(args, idx) {
+    lapply(args, function(a) if (length(a) > 1L) a[idx] else a)
+}
 
-#' @importFrom graphics polygon segments
-type_distribution <- function(dodge = 0, fixed.dodge = TRUE, auc = NULL, alpha = 0.2,
-                     outside_col = "gray80", clim = c(0.5, 2.5), xlevels = NULL, xord = NULL) {
+## Lines through the continuous points, ordered by x.
+## Used for both, plot = "tinyplot" and plot = "base"
+type_distribution_draw_continuous <- function(ix, iy, icol, ilty, ilwd, dtype, ...) {
+    o <- order(ix)
+    lines(ix[o], iy[o], col = icol, lty = ilty, lwd = ilwd)
+}
 
-  stopifnot(
-    "argument 'auc' must be NULL or a numeric vector of length 2" =
-        is.null(auc) || (is.numeric(auc) && length(auc) == 2L && auc[1L] < auc[2L]),
-    "first value in 'auc' must be smaller than the second" =
-        is.null(auc) || (auc[1L] < auc[2L]),
-    "argument 'alpha' must be a single numeric in [0, 1]" = 
-        is.numeric(alpha) && length(alpha) == 1L && alpha >= 0 && alpha <= 1
-  )
+## Stems from 0 up to each point, then the points on top.
+## Used for both, plot = "tinyplot" and plot = "base"
+type_distribution_draw_discrete <- function(ix, iy, icol, ilty, ilwd, ipch, icex, dtype, auc = NULL, bgcol = "gray70", ...) {
 
-  ## Sub-types. Each has a data() step, which configures the tinyplot
-  ## settings environment, and a draw() step, which tinyplot calls per group.
-  t_cont  <- tinyplot::type_lines(dodge = dodge,
-                                  xlevels = xlevels, xord = xord)
+    if (is.null(auc)) {
+        jcol <- icol
+    } else {
+        ## Round to remove the dodging
+        jcol <- rep_len(icol, length(ix))
+        jcol[round(ix) < auc[1L] | round(ix) > auc[2L]] <- bgcol
+    }
 
-  t_disc  <- tinyplot::type_points(clim = clim, dodge = dodge,
-                                   fixed.dodge = fixed.dodge,
-                                   xlevels = xlevels, xord = xord)
+    segments(ix, 0, ix, iy, col = jcol, lty = ilty, lwd = ilwd)
+    points(ix, iy, col = jcol, pch = ipch, cex = icex)
+}
 
-  ## Stems use the already dodged coordinates of t_disc, so only t_disc$data()
-  ## is run (it applies the dodging once).
-  t_stems <- tinyplot::type_lines(type = "h")
-
-  ## Fill area under the curve between auc[1] and auc[2]. tinyplot::type_area()
-  ## cannot be used here: its $draw is NULL (tinyplot draws areas through its
-  ## ribbon machinery, which switches the settings type to "ribbon"), so the
-  ## fill is drawn directly with polygon() per group, underneath the line.
-  ## The curve is interpolated at the bounds so the shading starts and ends
-  ## exactly there.
-  draw_area <- function(ix, iy, icol, ...) {
+## Fill area under the curve between auc[1] and auc[2]. tinyplot::type_area()
+## cannot be used here: its $draw is NULL (tinyplot draws areas through its
+## ribbon machinery, which switches the settings type to "ribbon"), so the
+## fill is drawn directly with polygon() per group, underneath the line.
+## The curve is interpolated at the bounds so the shading starts and ends
+## exactly there.
+## Used for both, plot = "tinyplot" and plot = "base"
+type_distribution_draw_area <- function(ix, iy, icol, auc, alpha, ...) {
     if (is.null(auc)) return(invisible(NULL))
+    if (length(ix) == 1L) return(invisible(NULL))
 
     ix <- ix[order(ix)]
     iy <- iy[order(ix)]
@@ -53,68 +51,117 @@ type_distribution <- function(dodge = 0, fixed.dodge = TRUE, auc = NULL, alpha =
     xs <- c(lo, ix[ix > lo & ix < hi], hi)
     ys <- approx(ix, iy, xout = xs)$y
     polygon(c(xs, rev(xs)), c(ys, rep(0, length(ys))),
-            col = adjustcolor(icol[1L], alpha.f = alpha), border = NA)
-  }
+            col = adjustcolor(icol, alpha.f = alpha), border = NA)
+}
 
-  ## Discrete data with 'auc': stems and points with x in auc[1]..auc[2] keep
-  ## the group colour, the rest are drawn in 'outside_col'. Colours are passed
-  ## per point; stems use segments() because lines(type = "h") takes one colour.
-  draw_discrete_auc <- function(ix, iy, icol, ilwd, ilty, ...) {
-    ## ix is dodged; round() recovers the integer support (dodge < 0.5)
-    x0     <- round(ix)
-    in_rng <- x0 >= auc[1L] & x0 <= auc[2L]
+## Calculate vector which will contain 'discrete' for all observations
+## for which we need the discrete type plot, and continuous otherwise.
+type_distribution_dtype <- function(d, x) {
+    cont <- is_continuous(d)
+    disc <- is_discrete(d)
 
-    cols   <- ifelse(in_rng, rep_len(icol, length(ix)), outside_col)
-    if (!isFALSE(dodge)) segments(x0 = ix, y0 = 0, x1 = ix, y1 = iy, col = cols, lty = ilty, lwd = ilwd)
-    args <- c(list(ix = ix, iy = iy, icol = cols, ilwd = ilwd, ilty = ilty), list(...))
-    do.call(t_disc$draw, args)
-  }
+    dtype <- rep(NA_character_, length(d))
+    dtype[cont  & !disc] <- "continuous"
+    dtype[!cont & disc ] <- "discrete"
+    dtype[!cont & !disc] <- "mixed"
 
-  ## Mutable state set by data() and read by draw(). tinyplot calls data()
-  ## once per plot, before any draw() call.
-  state           <- new.env(parent = emptyenv())
-  state$draw      <- t_cont$draw
+    ## For those mixed: Let's check if 'x' falls on support.
+    if (length(idx <- which(dtype == "mixed")) > 0L) {
+        sup <- support(d[idx])
 
-  ## Determine the distribution type from the data frame passed to tinyplot()
-  get_mode <- function(settings) {
-    d <- settings$data
-    if (!is.data.frame(d) || is.null(attr(d, "dist_type"))) return("continuous")
-    attr(d, "dist_type")
-  }
+        dtype[x     == sup[, "min"]] <- "discrete"
+        dtype[x     == sup[, "max"]] <- "discrete"
+        dtype[dtype == "mixed"]      <- "continuous"
+    }
+    return(dtype)
+}
 
-  data <- function(settings, ...) {
+# Custom tinytest type allowing to draw
+# continuous, discrete, and mixed distributions.
+#' @importFrom utils getFromNamespace
+type_distribution <- function(dcol = "distribution", dodge = 0.5, fixed.dodge = FALSE,
+                              auc = NULL, alpha = 0.2, bgcol = "gray70") {
 
-    if (get_mode(settings) == "continuous") {
-      ## Continuous case
-      settings$type <- "l"
+    dodge <- as.numeric(dodge)[1L]
+    stopifnot(
+      "argument 'auc' must be NULL or a numeric vector of length 2" =
+          is.null(auc) || (is.numeric(auc) && length(auc) == 2L && auc[1L] < auc[2L]),
+      "first value in 'auc' must be smaller than the second" =
+          is.null(auc) || (auc[1L] < auc[2L]),
+      "argument 'alpha' must be a single numeric in [0, 1]" = 
+          is.numeric(alpha) && length(alpha) == 1L && alpha >= 0 && alpha <= 1,
+      "argument 'dodge' must be numeric [0, Inf]" =
+          length(dodge) == 1L && dodge >= 0
+    )
 
-      t_cont$data(settings, ...)
+    state <- new.env(parent = emptyenv())
+    state$dodge <- dodge
+    state$auc   <- auc
+    state$alpha <- alpha
+    state$bgcol <- bgcol
 
-      state$draw <- function(...) {
-        draw_area(...)
-        t_cont$draw(...)
-      }
-    } else {
-      ## Discrete case
-      settings$type <- "p"
-      t_disc$data(settings, ...)
+    # Data processing
+    data <- function(settings, ...) {
+        full <- settings$data
+        if (!is.data.frame(full) || !dcol %in% names(full))
+          stop("type_my_custom_type() needs `data = ` containing the column '", dcol, "'")
 
-      state$draw <- if (is.null(auc)) {
-        function(...) {
-          if (!isFALSE(dodge)) t_stems$draw(...)
-          t_disc$draw(...)
+        ## For each data point calculate if discrete or continuous.
+        ## Setting `dist_type` factor variable.
+        dtype <- type_distribution_dtype(full[[dcol]], full$x)
+        settings$datapoints <- cbind(settings$datapoints, data.frame(dtype = factor(dtype)))
+
+        if (length(idx <- which(dtype == "discrete")) > 0L) {
+            FUN <- getFromNamespace("dodge_positions", "tinyplot")
+            dp_dodged <- FUN(settings$datapoints,
+                             dodge = dodge, fixed.dodge = fixed.dodge, settings = settings)
+            settings$datapoints[idx, ] <- dp_dodged[idx, ]
         }
-      } else {
-        draw_discrete_auc
-      }
+
+        ## tinyplot picks the defaults for lty/lwd/pch (and drops them!) based on
+        ## settings$type. A type that only draws points gets lty = NULL, a lines
+        ## type gets pch = NULL. Type "o" (lines AND points) keeps all three, and
+        ## user arguments (lty = 2, lwd = 3, pch = 17) arrive in draw() as ilty,
+        ## ilwd, ipch. Defaults are only set if the user did not specify them.
+        settings$type <- "o"
+        if (is.null(settings$lty)) settings$lty <- 1
+        if (is.null(settings$lwd)) settings$lwd <- 2
+        if (is.null(settings$lty)) settings$pch <- 19
+        invisible(NULL)
     }
 
-    invisible(NULL)
-  }
+    ## Draws one group (one by-level within one facet). Rows are split by 'dtype'
+    ## and each part is handed to the matching drawing function. 'mixed' rows
+    ## are drawn by both.
+    draw <- function(ix, iy, icol, ilty, ilwd, ipch, icex, iby, data_facet, ...) {
+        dtype <- data_facet[[iby]]$dtype
+        args  <- list(ix = ix, iy = iy, icol = icol, ilty = ilty,
+                      ilwd = ilwd, ipch = ipch, icex = icex, dtype = dtype)
 
-  draw <- function(...) state$draw(...)
+        idx_cont <- which(dtype == "continuous")
+        idx_disc <- which(dtype == "discrete")
 
-  out <- list(data = data, draw = draw, name = "distribution")
-  class(out) <- "tinyplot_type"
-  return(out)
+        ## AUC coloring for both discrete and continuous
+        if (length(idx_cont) > 0L) {
+            ax <- c(type_distribution_subset_args(args, idx_cont),
+                    list(auc = state$auc, alpha = state$alpha))
+            do.call(type_distribution_draw_area, ax)
+        }
+
+        if (length(idx_cont) > 0L){
+            ax <- type_distribution_subset_args(args, idx_cont)
+            do.call(type_distribution_draw_continuous, ax)
+        }
+
+        if (length(idx_disc) > 0L) {
+            ax <- c(type_distribution_subset_args(args, idx_disc),
+                    list(auc = state$auc, bgcol = state$bgcol))
+            do.call(type_distribution_draw_discrete, ax)
+        }
+    }
+
+    out <- list(data = data, draw = draw, name = "my_custom_type")
+    class(out) <- "tinyplot_type"
+    out
 }
+
