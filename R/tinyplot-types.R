@@ -6,6 +6,8 @@
 #
 # Continuous data: lines.
 # Discrete data:   stems, drawn underneath, then points.
+
+#' @importFrom graphics polygon segments
 type_distribution <- function(dodge = 0, fixed.dodge = TRUE, auc = NULL, alpha = 0.2,
                      outside_col = "gray80", clim = c(0.5, 2.5), xlevels = NULL, xord = NULL) {
 

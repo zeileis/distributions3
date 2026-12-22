@@ -636,7 +636,6 @@ export(is_continuous)
 export(is_discrete)
 export(is_distribution)
 export(kurtosis)
-export(legacyplot)
 export(likelihood)
 export(log_likelihood)
 export(log_pdf)
@@ -682,7 +681,19 @@ export(suff_stat)
 export(support)
 export(variance)
 import(stats)
-importFrom(graphics,hist)
+importFrom(grDevices,
+  adjustcolor,
+  hcl.colors
+)
+importFrom(graphics,
+  abline,
+  hist,
+  lines,
+  matplot,
+  points,
+  polygon,
+  segments
+)
 importFrom(parallel,detectCores)
 importFrom(rlang,
   .data,
@@ -705,7 +716,6 @@ importFrom(stats,
 )
 importFrom(utils,
   getS3method,
-  head,
-  packageVersion
+  head
 )
 useDynLib(distributions3, .registration = TRUE)
