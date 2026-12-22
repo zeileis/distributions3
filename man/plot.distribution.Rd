@@ -2,114 +2,169 @@
 % Please edit documentation in R/plot.R
 \name{plot.distribution}
 \alias{plot.distribution}
-\title{Plot the p.m.f, p.d.f or c.d.f. of a univariate distribution}
+\title{Plot Method for Distribution Objects}
 \usage{
 \method{plot}{distribution}(
   x,
-  cdf = FALSE,
-  p = c(0.1, 99.9),
-  len = 1000,
-  all = FALSE,
-  legend_args = list(),
+  which = c("pdf", "cdf", "score", "hessian"),
+  xlim = NULL,
+  ylim = NULL,
+  plim = c(0.001, 0.999),
+  xlab = NULL,
+  ylab = NULL,
+  main = NULL,
+  lwd = 2,
+  col = NULL,
+  legend = NULL,
+  ref = TRUE,
+  auc = NULL,
+  lower.tail = TRUE,
+  alpha = 0.2,
+  plot = TRUE,
+  dodge = TRUE,
+  theme = NULL,
+  facet = NULL,
+  facet.args = NULL,
+  length.out = 201L,
+  class = NULL,
+  type = NULL,
   ...
 )
 }
 \arguments{
-\item{x}{an object of class \code{c("name", "distribution")}, where
-\code{"name"} is the name of the distribution.}
+\item{x}{object of class \code{distribution}.}
 
-\item{cdf}{A logical scalar.  If \code{cdf = TRUE} then the cumulative
-distribution function (c.d.f.) is plotted.  Otherwise, the probability
-density function (p.d.f.), for a continuous variable, or the probability
-mass function (p.m.f.), for a discrete variable, is plotted.}
+\item{which}{one of \code{"pdf"} (default), \code{"cdf"}, \code{"score"} or \code{"hessian"}.}
 
-\item{p}{A numeric vector.  If \code{xlim} is not passed in \code{...}
-then \code{p} is the fallback option for setting the range of values
-over which the p.m.f, p.d.f. or c.d.f is plotted.  See \strong{Details}.}
+\item{xlim, ylim}{y-axis and x-axis limits, both defaulting to \code{NULL}. By default
+both are chosen automatically. Defines the limits for
+the support points along x (see also \code{plim}).}
 
-\item{len}{An integer scalar.  If \code{x} is a continuous distribution
-object then \code{len} is the number of values at which the p.d.f or
-c.d.f. is evaluated to produce the plot.  The larger \code{len} is the
-smoother is the curve.}
+\item{plim}{numeric vector of probabilities of length two, defaulting to
+\verb{[0.001, 0.999]} used to calculate support points along the x- axis.
+Overwritten by \code{xlim} if specified.}
 
-\item{all}{A logical scalar.  If \code{all = TRUE} then a separate
-distribution is plotted for all the combinations of parameter
-values present in the parameter vectors present in \code{x}.  These
-combinations are generated using \code{\link{expand.grid}}.  If
-\code{all = FALSE} then the number of distributions plotted is equal to
-the maximum of the lengths of these parameter vectors, with shorter
-vectors recycled to this length if necessary using \code{\link{rep_len}}.}
+\item{xlab}{a title for the x axis. If \code{NULL} (default) no axis title is drawn.}
 
-\item{legend_args}{A list of arguments to be passed to
-\code{\link[graphics]{legend}}.  In particular, the argument \code{x}
-(perhaps in conjunction with \code{legend_args$y}) can be used to set the
-position of the legend.  If \code{legend_args$x} is not supplied then
-\code{"bottomright"} is used if \code{cdf = TRUE} and \code{"topright"} if
-\code{cdf = FALSE}.}
+\item{ylab}{a title for the y axis. A default title is drawn if set \code{NULL} (default).}
 
-\item{...}{Further arguments to be passed to \code{\link[graphics]{plot}},
-\code{\link[stats:ecdf]{plot.ecdf}} and \code{\link[graphics]{lines}},
-such as \code{xlim, ylim, xlab, ylab, main, lwd, lty, col, pch}.}
+\item{main}{\code{NULL} or character, overall title for the plot.}
+
+\item{lwd}{numeric, default line width.}
+
+\item{col}{\code{NULL} or a set of colors used for plotting.}
+
+\item{legend}{logical, single character, or list. Allows for the following options:
+\itemize{
+\item NULL (default): Draws a legend if \code{x} contains more than one distribution, else set \code{FALSE}.
+\item TRUE: Enforces drawing a legend.
+\item FALSE, disables the legend.
+\item Convenience string to position the legend. If base plotting is used this is one of
+\code{"left"}, \code{"right"}, \code{"topleft"}, \code{"bottomright"} etc. If tinyplot is used for plotting,
+any convenience string can be used (such as \code{"bottom!"}, \code{"right"}, etc., see tinyplot
+help page for more information).
+\item A named list controlling position and title, where \code{x} defines the positioning,
+\code{title} overwrites the default title. E.g., \code{list(x = "bottom", title = "distribution")}
+or \code{list(x = "left", title = NA)} to suppress the legend title.
+}}
+
+\item{ref}{logical or list. Should horizontal reference lines be drawn? The following options are available:
+\itemize{
+\item TRUE (default): Draw reference lines when plotting pdf or cdf.
+\item FALSE (or NULL): Do not draw reference lines.
+\item A named list containing \code{col}, \code{lwd}, and/or \code{lty} to specify color, line width, and/or line type
+for the reference lines. Extra elements will be ignored, unspecified elements set to default.
+}}
+
+\item{auc}{\code{NULL} or numeric. Used to colorize sections (i.e., 'area under
+the curve'). A single numeric defines the upper limit, a vector of length
+two specify the lower and upper limit for the area to be drawn. For
+continuous distributions this is only used when the pdf or cdf is plotted.}
+
+\item{lower.tail}{logical, defaults to \code{TRUE}. Used only if \code{auc} is numeric of length 1 to
+color the upper tail.}
+
+\item{alpha}{numeric value in \verb{[0, 1]} used when coloring area under the curve (see \code{auc}).}
+
+\item{plot}{if \code{TRUE} (default) the results are plotted using tinyplot (if installed)
+or R base graphics. When set \code{FALSE} no plot is created, but the data set
+used for plotting is returned. Can be set to \code{"base"} or \code{"tinyplot"} to
+force using base graphics or tinyplot.}
+
+\item{dodge}{logical or single numeric value in \verb{[0, 1.0]}. Used for plotting
+stems for discrete cases, defaulting to \code{TRUE} (equivalent to \code{dodge = 0.5}).
+\code{FALSE} suppresses the stems, numeric values allow to adjust the dodging.}
+
+\item{theme}{\code{NULL} or tinyplot theme (tinyplot only).}
+
+\item{facet}{\code{NULL} or custom facetting argument (tinyplot only).}
+
+\item{facet.args}{\code{NULL} or list forwarded to tinyplot (tinyplot only).}
+
+\item{length.out}{positive integer, only used when plotting multiple continuous/mixed distributions.
+Defines at how many support points along the x-axis are used, defaults to 201L.}
+
+\item{class}{\code{NULL} (default) or one of \code{"data.frame"} or \code{"tibble"} (see Return section).
+If \code{NULL} it is set to \code{"tibble"} if the tibble package is loaded, else \code{"data.frame"}.}
+
+\item{type}{\code{NULL} or custom type used for plotting. See \code{?plot} for options to be
+used with base and \code{?tinyplot} when using tinyplot for plotting. Typically
+not specified by the user.}
+
+\item{...}{additional arguments forwarded to the internal plotting functions.}
 }
 \value{
-An object with the same class as \code{x}, in which the parameter
-vectors have been expanded to contain a parameter combination for each
-function plotted.
+Invisibly returns an object of class \code{distribution_plot} which is a
+data frame (or tibble data frame) with a series of additional attributes
+used for plotting. If \code{plot = FALSE} the object is returned explicitly.
+Can be useful to fine-tune the plot or create a custom plot. The object
+returned includes the following variables:
+\itemize{
+\item distribution: object of class \code{distribution}.
+\item x: support points along the x-axis the plots are based on.
+\item id: factor, a unique ID for each distribution.
+\item label: factor, label used for plotting the legend, not necessarily unique
+between different distributions in case the parameters are identical/equal.
+\item pdf, cdf, score, or hessian depending on argument \code{which}. In case
+which is \code{"score"} or \code{"hessian"} an extra variable parameter is returned.
+}
 }
 \description{
-Plot method for an object inheriting from class \code{"distribution"}.
-By default the probability density function (p.d.f.), for a continuous
-variable, or the probability mass function (p.m.f.), for a discrete
-variable, is plotted.  The cumulative distribution function (c.d.f.)
-will be plotted if \code{cdf = TRUE}.  Multiple functions are included
-in the plot if any of the parameter vectors in \code{x} has length greater
-than 1.  See the argument \code{all}.
+Plot Method for Distribution Objects
 }
 \details{
-If \code{xlim} is passed in \code{...} then this determines the
-range of values of the variable to be plotted on the horizontal axis.
-If \code{x} is a discrete distribution object then the values for which
-the p.m.f. or c.d.f. is plotted is the smallest set of consecutive
-integers that contains both components of \code{xlim}.  Otherwise,
-\code{xlim} is used directly.
-
-If \code{xlim} is not passed in \code{...} then the range of values spans
-the support of the distribution, with the following proviso: if the
-lower (upper) endpoint of the distribution is \code{-Inf} (\code{Inf})
-then the lower (upper) limit of the plotting range is set to the
-\code{p[1]}\\% (\code{p[2]}\\%) quantile of the distribution.
-
-If the name of \code{x} is a single upper case letter then that name is
-used to labels the axes of the plot.  Otherwise, \code{x} and
-\code{P(X = x)} or \code{f(x)} are used.
-
-A legend is included only if at least one of the parameter vectors in
-\code{x} has length greater than 1.
-
-Plots of c.d.f.s are produced using calls to
-\code{\link[stats]{approxfun}} and \code{\link[stats:ecdf]{plot.ecdf}}.
+\itemize{
+\item TODO: explain standard behavior.
+}
 }
 \examples{
-B <- Binomial(20, 0.7)
-plot(B)
-plot(B, cdf = TRUE)
+## Single Normal distribution
+X <- Normal()
 
-B2 <- Binomial(20, c(0.1, 0.5, 0.9))
-plot(B2, legend_args = list(x = "top"))
-x <- plot(B2, cdf = TRUE)
-x$size
-x$p
-
-X <- Poisson(2)
+## pdf, cdf, score, and hessian
 plot(X)
-plot(X, cdf = TRUE)
+plot(X, which = "cdf", auc = 1)
+plot(X, which = "score", col = 2)
+plot(X, which = "hessian", ylim = c(-28, 6))
 
-G <- Gamma(c(1, 3), 1:2)
-plot(G)
-plot(G, all = TRUE)
-plot(G, cdf = TRUE)
+## Suppress plotting, returns the data set used for plotting
+d <- plot(X, plot = FALSE)
+print(d)
 
-C <- Cauchy()
-plot(C, p = c(1, 99), len = 10000)
-plot(C, cdf = TRUE, p = c(1, 99))
+## Set of five Normal distributions
+X <- Normal(1:5, 5:1 / 2.5)
+
+## Note that 'theme', 'facet', and facet.args need tinyplot
+plot(X, theme = "clean2", facet = id ~ 1)
+plot(X, theme = "clean2", which = "cdf", facet = label ~ 1,
+     legend = FALSE, auc = c(2, 3))
+plot(X, theme = "clean2", which = "score")
+plot(X, theme = "clean2", which = "hessian",
+     facet.args = list(free = FALSE))
+
+## Poisson distribution
+X <- Poisson(1:5)
+plot(X)
+plot(X, which = "hessian")
+
 }

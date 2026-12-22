@@ -4,6 +4,7 @@ S3method("[",distribution)
 S3method("names<-",distribution)
 S3method(as.character,distribution)
 S3method(as.data.frame,distribution)
+S3method(as.data.frame,distribution_plot)
 S3method(as.list,distribution)
 S3method(as.matrix,distribution)
 S3method(c,distribution)
@@ -313,9 +314,11 @@ S3method(pdf,ZTNegativeBinomial)
 S3method(pdf,ZTPoisson)
 S3method(pdf,distribution)
 S3method(plot,distribution)
+S3method(plot,distribution_plot)
 S3method(print,Categorical)
 S3method(print,Multinomial)
 S3method(print,distribution)
+S3method(print,distribution_plot)
 S3method(prodist,Arima)
 S3method(prodist,distribution)
 S3method(prodist,glm)
@@ -401,6 +404,7 @@ S3method(random,ZIPoisson)
 S3method(random,ZTNegativeBinomial)
 S3method(random,ZTPoisson)
 S3method(random,distribution)
+S3method(rep,distribution)
 S3method(score,Bernoulli)
 S3method(score,Binomial)
 S3method(score,Cauchy)
@@ -533,6 +537,7 @@ S3method(support,ZIPoisson)
 S3method(support,ZTNegativeBinomial)
 S3method(support,ZTPoisson)
 S3method(support,distribution)
+S3method(tinyplot::tinyplot,distribution)
 S3method(variance,Bernoulli)
 S3method(variance,Beta)
 S3method(variance,Binomial)
@@ -677,7 +682,20 @@ export(suff_stat)
 export(support)
 export(variance)
 import(stats)
-importFrom(graphics,hist)
+importFrom(grDevices,
+  adjustcolor,
+  hcl.colors
+)
+importFrom(graphics,
+  abline,
+  hist,
+  legend,
+  lines,
+  matplot,
+  points,
+  polygon,
+  segments
+)
 importFrom(parallel,detectCores)
 importFrom(rlang,
   .data,
@@ -699,6 +717,7 @@ importFrom(stats,
   uniroot
 )
 importFrom(utils,
+  getFromNamespace,
   getS3method,
   head
 )
