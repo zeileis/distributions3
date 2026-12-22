@@ -78,8 +78,8 @@ test_that("quantile.HyperGeometric work correctly", {
 
 test_that("quantile.HyperGeometric throws warning if p is out of range", {
   h <- HyperGeometric(1, 1, 1)
-  expect_warning(quantile(h, -1e10))
-  expect_warning(quantile(h, 1 + 1e10))
+  expect_warning(quantile(h, -1e-10))
+  expect_warning(quantile(h, 1 + 1e-10))
 })
 
 test_that("vectorization of a HyperGeometric distribution work correctly", {

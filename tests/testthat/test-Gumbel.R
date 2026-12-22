@@ -64,8 +64,8 @@ test_that("quantile.Gumbel returns correct values", {
 })
 
 test_that("quantile.Gumbel throws warning if p is out of range", {
-  expect_error(quantile(dd, -1e10))
-  expect_error(quantile(dd, 1 + 1e10))
+  expect_error(quantile(dd, -1e-10))
+  expect_error(quantile(dd, 1 + 1e-10))
 })
 
 ## Testing correctness of moments

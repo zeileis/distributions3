@@ -2,7 +2,7 @@
 title: "T confidence interval for a mean"
 output: rmarkdown::html_vignette
 vignette: >
-  %\VignetteIndexEntry{one-sample-t-confidence-interval}
+  %\VignetteIndexEntry{T confidence interval for a mean}
   %\VignetteEngine{knitr::rmarkdown}
   %\VignetteEncoding{UTF-8}
 ---

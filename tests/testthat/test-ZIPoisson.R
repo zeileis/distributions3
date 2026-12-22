@@ -77,8 +77,8 @@ test_that("quantile.ZIPoisson work correctly", {
 })
 test_that("quantile.ZIPoisson throws warning if p is out of range", {
   d <- ZIPoisson(0.2, 1)
-  expect_silent(quantile(d, -1e10))
-  expect_warning(quantile(d, 1 + 1e10))
+  expect_warning(quantile(d, -1e-10))
+  expect_warning(quantile(d, 1 + 1e-10))
 })
 
 test_that("score.ZIPoisson works corrrectly", {

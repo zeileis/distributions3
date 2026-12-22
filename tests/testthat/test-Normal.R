@@ -51,8 +51,8 @@ test_that("quantile.Normal returns correct values", {
         info = "quantile.Normal not equal to qnorm()")
 })
 test_that("quantile.Normal throws warning if p is out of range", {
-  expect_warning(quantile(dd, -1e10))
-  expect_warning(quantile(dd, 1 + 1e10))
+  expect_warning(quantile(dd, -1e-10))
+  expect_warning(quantile(dd, 1 + 1e-10))
 })
 
 

@@ -53,8 +53,8 @@ test_that("quantile.Geometric returns correct values", {
 })
 
 test_that("quantile.Geometric throws warning if p is out of range", {
-  expect_warning(quantile(dd, -1e10))
-  expect_warning(quantile(dd, 1 + 1e10))
+  expect_warning(quantile(dd, -1e-10))
+  expect_warning(quantile(dd, 1 + 1e-10))
 })
 
 ## Testing correctness of moments

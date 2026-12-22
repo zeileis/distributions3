@@ -81,8 +81,8 @@ test_that("quantile.ZTPoisson work correctly", {
 
 test_that("quantile.ZTPoisson throws warning if p is out of range", {
   d <- ZTPoisson(1:2)
-  expect_warning(quantile(d, -1e10))
-  expect_warning(quantile(d, 1 + 1e10))
+  expect_warning(quantile(d, -1e-10))
+  expect_warning(quantile(d, 1 + 1e-10))
 })
 
 

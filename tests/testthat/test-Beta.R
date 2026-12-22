@@ -74,8 +74,8 @@ test_that("quantile.Beta work correctly", {
 
 test_that("quantile.Beta throws warning if p is out of range", {
   b <- Beta(1, 2)
-  expect_warning(quantile(b, -1e10))
-  expect_warning(quantile(b, 1 + 1e10))
+  expect_warning(quantile(b, -1e-10))
+  expect_warning(quantile(b, 1 + 1e-10))
 })
 
 test_that("{moments}.Beta work correctly", {

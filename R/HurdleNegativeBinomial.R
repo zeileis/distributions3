@@ -78,10 +78,18 @@ qhnbinom <- function(p, pi, mu, theta, size, lower.tail = TRUE, log.p = FALSE) {
   if(!missing(size)) theta <- size
   if(log.p) p <- exp(p)
   if(!lower.tail) p <- 1 - p
-  p <- log(pmax(0, p + pi - 1)) - log(pi)
+  out <- which(p < 0 | p > 1)
+  if (length(out) > 0L) warning(sprintf("%sprobabilities 'p' must be in %s",
+    if (log.p) "log-" else "",
+    if (log.p) "(-Inf, 0]" else "[0, 1]"))
+  ## log of ratio of probabilities
+  p <- log(pmax(0, -1 + p + pi)) - log(pi)
   rval <- qztnbinom(p, mu = mu, theta = theta, lower.tail = TRUE, log.p = TRUE)
+  ## catch other corner cases
+  rval[p >= 1] <- Inf
   rval[!is.na(rval) & !is.finite(p)] <- 0L
   rval[which(pi < 0 | pi > 1)] <- NaN
+  rval[out] <- NaN
   rval
 }
 

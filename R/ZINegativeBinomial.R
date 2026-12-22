@@ -74,8 +74,13 @@ qzinbinom <- function(p, pi, mu, theta, size, lower.tail = TRUE, log.p = FALSE) 
   if(!missing(size)) theta <- size
   if(log.p) p <- exp(p)
   if(!lower.tail) p <- 1 - p
-  p <- pmax(0, (p - pi)/(1 - pi))
+  out <- which(p < 0 | p > 1)
+  if (length(out) > 0L) warning(sprintf("%sprobabilities 'p' must be in %s",
+    if (log.p) "log-" else "",
+    if (log.p) "(-Inf, 0]" else "[0, 1]"))
+  p <- pmin(1, pmax(0, (p - pi)/(1 - pi)))
   rval <- qnbinom(p, mu = mu, size = theta, lower.tail = TRUE, log.p = FALSE)
+  rval[out] <- NaN
   rval
 }
 

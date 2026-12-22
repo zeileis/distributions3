@@ -124,6 +124,7 @@ for (config in distconfig) {
     res <- append(res, autotest_as.character(config))
 
     res <- append(res, autotest_support(config))
+    res <- append(res, autotest_support_distribution(config))
     res <- append(res, autotest_is_discrete(config))
     res <- append(res, autotest_is_continuous(config))
 

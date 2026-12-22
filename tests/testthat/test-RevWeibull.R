@@ -95,8 +95,8 @@ test_that("quantile.RevWeibull works correctly", {
 test_that("quantile.RevWeibull throws warning if p is out of range", {
   skip_if_not_installed("revdbayes")
 
-  expect_error(quantile(g3, -1e10))
-  expect_error(quantile(g3, 1 + 1e10))
+  expect_error(quantile(g3, -1e-10))
+  expect_error(quantile(g3, 1 + 1e-10))
 })
 
 test_that("cdf.RevWeibull and quantile.RevWeibull are consistent", {

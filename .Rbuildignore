@@ -6,6 +6,7 @@
 ^\.github$
 ^_pkgdown\.yml$
 ^docs$
+^logo$
 ^pkgdown$
 ^tests/testthat/test-autotest-.*\.R$
 ^tests/autotest-.*$

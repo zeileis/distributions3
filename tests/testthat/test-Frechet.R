@@ -89,8 +89,8 @@ test_that("quantile.Frechet works correctly", {
 
 test_that("quantile.Frechet throws warning if p is out of range", {
   d <- Frechet(-10, 10, 5)
-  expect_error(quantile(d, -1e10))
-  expect_error(quantile(d, 1 + 1e10))
+  expect_error(quantile(d, -1e-10))
+  expect_error(quantile(d, 1 + 1e-10))
 })
 
 test_that("cdf.Frechet and quantile.Frechet are consistent", {

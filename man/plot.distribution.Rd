@@ -115,8 +115,19 @@ not specified by the user.}
 }
 \value{
 Invisibly returns an object of class \code{distribution_plot} which is a
-data frame (or tibble data frame) with a a series of additional attributes
+data frame (or tibble data frame) with a series of additional attributes
 used for plotting. If \code{plot = FALSE} the object is returned explicitly.
+Can be useful to fine-tune the plot or create a custom plot. The object
+returned includes the following variables:
+\itemize{
+\item distribution: object of class \code{distribution}.
+\item x: support points along the x-axis the plots are based on.
+\item id: factor, a unique ID for each distribution.
+\item label: factor, label used for plotting the legend, not necessarily unique
+between different distributions in case the parameters are identical/equal.
+\item pdf, cdf, score, or hessian depending on argument \code{which}. In case
+which is \code{"score"} or \code{"hessian"} an extra variable parameter is returned.
+}
 }
 \description{
 Plot Method for Distribution Objects
@@ -125,4 +136,35 @@ Plot Method for Distribution Objects
 \itemize{
 \item TODO: explain standard behavior.
 }
+}
+\examples{
+## Single Normal distribution
+X <- Normal()
+
+## pdf, cdf, score, and hessian
+plot(X)
+plot(X, which = "cdf", auc = 1)
+plot(X, which = "score", col = 2)
+plot(X, which = "hessian", ylim = c(-28, 6))
+
+## Suppress plotting, returns the data set used for plotting
+d <- plot(X, plot = FALSE)
+print(d)
+
+## Set of five Normal distributions
+X <- Normal(1:5, 5:1 / 2.5)
+
+## Note that 'theme', 'facet', and facet.args need tinyplot
+plot(X, theme = "clean2", facet = id ~ 1)
+plot(X, theme = "clean2", which = "cdf", facet = label ~ 1,
+     legend = FALSE, auc = c(2, 3))
+plot(X, theme = "clean2", which = "score")
+plot(X, theme = "clean2", which = "hessian",
+     facet.args = list(free = FALSE))
+
+## Poisson distribution
+X <- Poisson(1:5)
+plot(X)
+plot(X, which = "hessian")
+
 }

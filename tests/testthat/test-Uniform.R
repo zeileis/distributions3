@@ -49,8 +49,8 @@ test_that("quantile.Uniform returns correct values", {
         info = "quantile.Uniform not equal to qnorm()")
 })
 test_that("quantile.Uniform throws warning if p is out of range", {
-  expect_warning(quantile(dd, -1e10))
-  expect_warning(quantile(dd, 1 + 1e10))
+  expect_warning(quantile(dd, -1e-10))
+  expect_warning(quantile(dd, 1 + 1e-10))
 })
 
 ## Testing correctness of moments

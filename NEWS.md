@@ -1,3 +1,34 @@
+# distributions3 0.3.1.99
+
+- Revamped the `plot()` method for `distribution` objects (#77). Besides the
+  pdf and cdf it can now also plot the `score` and `hessian` (new argument
+  `which`, replacing `cdf = TRUE`; `p` and `len` are replaced by `plim` and
+  `length.out`).
+
+  Continuous distributions are drawn as lines and discrete distributions as
+  stems and points, mixed distributions (e.g., `crch::CensoredNormal` or
+  `betareg::XBetaX`) use a mixture of line and stems/points. Inspired by
+  `plot_pdf`, `plot_cdf` areas under the curve can be highlighted via `auc`,
+  in the discrete case the stems/points outside `auc` are faded out.
+
+- If the suggested package `tinyplot` is installed it is used for plotting (via
+  a custom `tinyplot` type, with support for facets and themes), otherwise the
+  plot falls back to base graphics. A `tinyplot()` method
+  for `distribution` objects is also provided when `tinyplot` is attached.
+
+- New [hex logo](https://zeileis.github.io/distributions3/distributions3.png)
+  and corresponding [web page colors](https://zeileis.github.io/distributions3/distributions3.png).
+
+- Added a fallback `support()` method for `distribution` objects which essentially just
+  calls `quantile(x, c(0, 1))`. Autotests for distributions have been extended
+  accordingly (#150 and #156 by Reto Stauffer).
+  
+- Catch some edge cases in quantile computations for hurdle, zero-inflated, and
+  zero-truncated Poisson and negative binomial distributions. Probabilities `p` outside
+  of [0, 1] (or log-probabilities outside of (-Inf, 0]) now give `NaN` along with an
+  informative warning message (#150 and #156 by Achim Zeileis).
+
+
 # distributions3 0.3.1
 
 - Added analytic implementations for `score()` and `hessian()` (both observed and expected)

@@ -76,8 +76,8 @@ test_that("quantile.HurdlePoisson work correctly", {
 })
 
 test_that("quantile.HurdlePoisson throws warning if p is out of range", {
-  expect_error(quantile(dd, -1e10))
-  expect_error(quantile(dd, 1 + 1e10))
+  expect_error(quantile(dd, -1e-10))
+  expect_error(quantile(dd, 1 + 1e-10))
 })
 
 test_that("score.HurdlePoisson works corrrectly", {

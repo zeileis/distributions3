@@ -83,8 +83,8 @@ test_that("quantile.FisherF work correctly", {
 
 test_that("quantile.FisherF throws warning if p is out of range", {
   d <- FisherF(c(5, 10), c(5, 10))
-  expect_warning(quantile(d, -1e10))
-  expect_warning(quantile(d, 1 + 1e10))
+  expect_warning(quantile(d, -1e-10))
+  expect_warning(quantile(d, 1 + 1e-10))
 })
 
 test_that("vectorization of a FisherF distribution work correctly", {
