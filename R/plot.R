@@ -122,7 +122,9 @@ plot.distribution <- function(x, which = c("pdf", "cdf", "score", "hessian"),
     ref <- plot_arg2namedlist(ref, list(col = "gray50", lwd = 1.5, lty = 1))
 
     ## Undocumented feature, evaluate user argument and extend if required
-    num_approx <- plot_arg2namedlist(list(...)$num_approx, list(col = "gray50", pch = 1, cex = NULL, lwd = 2, lty = 3))
+    num_approx <- plot_arg2namedlist(list(...)$num_approx,
+            list(col = "gray50", pch = 1, cex = NULL, lwd = 2, lty = 3,
+                 deriv.method = if (requireNamespace("numDeriv", quietly = TRUE)) "grad" else "numDeriv"))
 
     ## If plot is not FALSE, automatically detect which 'engine' to use
     ## if plot equals FALSE, or ensure 'tinyplot' is installed if plot = "tinyplot"
@@ -347,11 +349,11 @@ plot_arg2namedlist <- function(x, defaults) {
 plot_distribution_tinyplot <- function(data,
                                        xlim = NULL, ylim = NULL,
                                        xlab = NA, ylab = NA, main = NULL,
-                                       lwd = NULL, lty = 1, pch = 19, type = NULL, draw = NULL, dodge = 0.1,
-                                       ref = FALSE, # expected to be list with col, lwd, and lty or FALSE
-                                       num_approx = FALSE, # Expected to be FALSE or named list with col, pch, cex, lwd, lty
-                                       legend = TRUE, formula = NULL,
-                                       nmax = 10L, auc = NULL, alpha = 0.2,
+                                       lwd  = NULL, lty = 1, pch = 19, type = NULL, draw = NULL, dodge = 0.1,
+                                       ref        = FALSE, # expected to be FALSE list(col=, lwd=, lty=)
+                                       num_approx = FALSE, # expected to be FALSE or list(col=, pch=, cex=, lwd=, lty=, deriv.method=)
+                                       legend     = FALSE, # expected to be FALSE or a list(x=, labeller=, title=, ...)
+                                       formula = NULL, nmax = 10L, auc = NULL, alpha = 0.2,
                                        facet = NULL, facet.args = NULL, theme = NULL, ...) {
 
     ## Extracting attributes for handling the plot
@@ -458,7 +460,7 @@ plot_distribution_base <- function(data,
                                    col  = NULL, lty = 1L, lwd = 2L, pch = 19, cex = 1,
                                    type = NULL, dodge = 0.1, nmax = 10L,
                                    ref        = FALSE, # expected to be FALSE list(col=, lwd=, lty=)
-                                   num_approx = FALSE, # expected to be FALSE or list(col=, pch=, cex=, lwd=, lty=)
+                                   num_approx = FALSE, # expected to be FALSE or list(col=, pch=, cex=, lwd=, lty=, deriv.method=)
                                    legend     = FALSE, # expected to be FALSE or a list(x=, labeller=, title=, ...)
                                    auc = NULL, alpha = 0.2, ...) {
 
@@ -473,7 +475,6 @@ plot_distribution_base <- function(data,
     dist_type <- attr(data, "dist_type")
 
     if (is.null(col)) col <- hcl.colors(nlevels(data$id), "ag_Sunset")
-    col <- rep_len(col, nlevels(data$id))
 
     ## Used to draw 'area under the curve'
     draw_area <- function(x, y, auc, alpha, col = 2) {
@@ -499,7 +500,7 @@ plot_distribution_base <- function(data,
             if (is.null(ylim)) ylim <- range(d[, grep(which, names(d), value = TRUE)], na.rm = TRUE)
 
             ## Restructuring data set
-            tmp <- split(d, d$label)
+            tmp <- split(d, d$id)
             x   <- tmp[[1L]]$x
             nx  <- nlevels(data$id) # Number of distributions
             n   <- sapply(tmp, function(x) x$label[1L])
@@ -554,6 +555,7 @@ plot_distribution_base <- function(data,
     } else {
         ## Splitting up data for plotting
         tmp <- split(data, data$id)
+
         ## Calculating offset. Only done if the number of distributions
         ## is lower than nmax. If nx > nmax dodging and lines are suppressed.
         pch <- rep_len(pch, nd)
@@ -667,7 +669,8 @@ prepare_tinyplot_cdfpdf <- function(d, at, labels, which = c("pdf", "cdf"), num_
                       label = rep(labels, each = length(at)))
 
     if (!isFALSE(num_approx)) {
-        num_res <- get(paste(which, "distribution", sep = "."))(d, at, elementwise = FALSE, drop = FALSE)
+        ## deriv.method -> hidden feature for pdf.distribution
+        num_res <- get(paste(which, "distribution", sep = "."))(d, at, elementwise = FALSE, drop = FALSE, deriv.method = num_approx$deriv.method)
         res[[paste0("num_", which)]] <- as.vector(t(num_res))
     }
 
