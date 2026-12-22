@@ -42,7 +42,7 @@ the support points along x (see also \code{plim}).}
 
 \item{plim}{numeric vector of probabilities of length two, defaulting to
 \verb{[0.001, 0.999]} used to calculate support points along the x- axis.
-Overwritten by \code{xlab} if specified.}
+Overwritten by \code{xlim} if specified.}
 
 \item{xlab}{a title for the x axis. If \code{NULL} (default) no axis title is drawn.}
 

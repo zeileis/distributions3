@@ -9,7 +9,7 @@
 #'        the support points along x (see also `plim`).
 #' @param plim numeric vector of probabilities of length two, defaulting to
 #'        `[0.001, 0.999]` used to calculate support points along the x- axis.
-#'        Overwritten by `xlab` if specified.
+#'        Overwritten by `xlim` if specified.
 #' @param xlab a title for the x axis. If `NULL` (default) no axis title is drawn.
 #' @param ylab a title for the y axis. A default title is drawn if set `NULL` (default).
 #' @param main `NULL` or character, overall title for the plot.
@@ -155,31 +155,12 @@ plot.distribution <- function(x, which = c("pdf", "cdf", "score", "hessian"),
     if (is.numeric(auc) && length(auc) == 1L) { auc <- if (lower.tail) c(-Inf, auc) else c(auc, Inf) }
     if (is.numeric(auc) && diff(auc) <= 0) stop("argument 'auc' misspecified, results in difference of <= 0")
 
-    ## Calculating support points 'x'
-    if (is.null(xlim)) {
-        s <- support(x, drop = FALSE)
-        s <- c(min(s[, 1], na.rm = TRUE), max(s[, 2], na.rm = TRUE))
-
-        q <- quantile(x, probs = plim, elementwise = FALSE, drop = FALSE)
-        q <- c(min(q[, 1], na.rm = TRUE), max(q[, 2], na.rm = TRUE))
-        ##q <- quantile(x, probs = c(0.01, 0.99), elementwise = FALSE, drop = FALSE)
-        ##q <- c(median(q[, 1], na.rm = TRUE), median(q[, 2], na.rm = TRUE))
-
-        at_lim <- matrix(c(s, q), ncol = 2, byrow = TRUE)
-        at_lim <- apply(at_lim, MARGIN = 2, function(x) min(x[is.finite(x)]))
-    } else { at_lim <- xlim }
-
-    ## Sequence where to evaluate the distribution(s)
+    ## Calculating support points. If `xlim = NULL` use find_xlim() to detect the limits
+    at_lim <- if (is.null(xlim)) find_xlim(x, plim) else xlim
     at <- if (dist_type == "discrete") {
         seq.int(floor(at_lim[1]), ceiling(at_lim[2]), by = 1L)
     } else {
         seq(at_lim[1], at_lim[2], length.out = length.out)
-    }
-
-    ## Calculating dodge distance
-    dodge <- if (isTRUE(dodge)) 0.3 else dodge
-    if (is.numeric(dodge)) {
-        dodge <- if (length(x) == 1) 0.1 else min(diff(at)) * dodge / (length(x) - 1) / 2
     }
 
     ## Preparing data (long format)
@@ -226,7 +207,8 @@ plot.distribution <- function(x, which = c("pdf", "cdf", "score", "hessian"),
     lpos <- if (is.character(legend)) {
         legend[1L]
     } else {
-        if (plot == "tinyplot") "right!" else { if (which == "cdf") "topleft" else "topright" }
+        ## Note: "!" is kept for plot.distribution_plot but removed when doing base plot
+        if (plot == "tinyplot") "right!" else { if (which == "cdf") "topleft!" else "topright!" }
     }
     ## (2) Setting up named list
     legend <- if (isTRUE(legend)) list(x = lpos) else legend
@@ -309,16 +291,34 @@ plot.distribution_plot <- function(x, plot = TRUE, ...) {
     }
 
     ## Combining plot arguments and user arguments (overwrite plotargs)
-    args  <- attr(x, "plotargs")
-    uargs <- list(...)
-    for (n in names(uargs)) args[[n]] <- uargs[[n]]
+    plotargs <- attr(x, "plotargs")
+    uargs    <- list(...)
+
+    ## Warn if no data in user specified ylim/ylim
+    warn <- c()
+    if (!is.null(uargs$xlim)) {
+        uargs$xlim <- sort(as.numeric(uargs$xlim))
+        stopifnot("'xlim' must evaluate to a numeric vector of length 2" = is.numeric(uargs$xlim) && length(uargs$xlim) == 2)
+        d_xlim <- range(d$x, na.rm = TRUE)
+        if (uargs$xlim[2L] < d_xlim[1L] || uargs$xlim[1L] > d_xlim[2L]) warn <- c(warn, "xlim")
+    }
+    if (!is.null(uargs$ylim)) {
+        uargs$ylim <- sort(as.numeric(uargs$ylim))
+        stopifnot("'ylim' must evaluate to a numeric vector of length 2" = is.numeric(uargs$ylim) && length(uargs$ylim) == 2)
+        d_ylim <- range(d[, grep(attr(d, "which"), names(d))], na.rm = TRUE)
+        if (uargs$ylim[2L] < d_ylim[1L] || uargs$ylim[1L] > d_ylim[2L]) warn <- c(warn, "ylim")
+    }
+    if (length(warn) > 0) warning("No data in the plotting area specified by ", paste(warn, collapse = "/"))
+
+    ## Adding user arguments to 'plotargs'
+    for (n in names(uargs)) plotargs[[n]] <- uargs[[n]]
 
     ## Completing auc if specified
-    if (!is.null(args$auc) && length(args$auc) == 1L) {
-        args$auc <- if (isFALSE(args$lower.tail)) c(args$auc, Inf) else c(-Inf, args$auc)
+    if (!is.null(plotargs$auc) && length(plotargs$auc) == 1L) {
+        plotargs$auc <- if (isFALSE(plotargs$lower.tail)) c(plotargs$auc, Inf) else c(-Inf, plotargs$auc)
     }
 
-    invisible(do.call(FUN, c(list(data = x), args)))
+    invisible(do.call(FUN, c(list(data = x), plotargs)))
 }
 
 #' @export
@@ -349,7 +349,7 @@ plot_arg2namedlist <- function(x, defaults) {
 plot_distribution_tinyplot <- function(data,
                                        xlim = NULL, ylim = NULL,
                                        xlab = NA, ylab = NA, main = NULL,
-                                       lwd  = NULL, lty = 1, pch = 19, type = NULL, draw = NULL, dodge = 0.1,
+                                       lwd  = NULL, lty = 1, pch = 19, type = NULL, draw = NULL, dodge = 0.5,
                                        ref        = FALSE, # expected to be FALSE list(col=, lwd=, lty=)
                                        num_approx = FALSE, # expected to be FALSE or list(col=, pch=, cex=, lwd=, lty=, deriv.method=)
                                        legend     = FALSE, # expected to be FALSE or a list(x=, labeller=, title=, ...)
@@ -380,8 +380,12 @@ plot_distribution_tinyplot <- function(data,
             f <- paste(which, "~ x")
         } else if (nd > nmax && dist_type == "continuous") {
             f <- paste(which, "~ x | as.numeric(id)")
+            legend$title <- "index"
+            legend$labeller <- NULL
         } else if (nd > nmax && is.numeric(dodge) && dist_type == "discrete") {
-            f <- paste(which, "~ x | id")
+            f <- paste(which, "~ x | as.numeric(id)")
+            legend$title <- "index"
+            legend$labeller <- NULL
             dodge <- FALSE
         } else {
             f <- paste(which, "~ x | id")
@@ -397,8 +401,12 @@ plot_distribution_tinyplot <- function(data,
     facet.args <- plot_arg2namedlist(facet.args, list(free = TRUE))
     if (facet.args$free && !is.null(ylim)) facet.args$free <- FALSE
 
+
     ## Setting up dodging (only if continuous AND number of distributions is > 1),
     ## height of reference lines if requested, as well as the default tinyplot plot type.
+    dodge <- if (isTRUE(dodge)) 0.5 else dodge
+    if (is.numeric(dodge)) dodge <- diff(seq(0, min(diff(data$x[data$id == 1])), length.out = nlevels(data$id))[1:2]) * dodge
+
     if (identical(facet, "by")) {
         dodge <- 0
     } else if (!isFALSE(dodge)) {
@@ -564,6 +572,8 @@ plot_distribution_base <- function(data,
         lty <- rep_len(lty, nd)
 
         ## Offset
+        dodge <- if (isTRUE(dodge)) 0.5 else dodge
+        if (is.numeric(dodge)) dodge <- diff(seq(0, min(diff(data$x[data$id == 1])), length.out = nlevels(data$id))[1:2]) * dodge
         offset <- if (nd > 1 && nd <= nmax) ((seq_len(nd) - 1) / (nd - 1) - 0.5) * 4 * dodge else numeric(nd)
 
         ## Helper functions for plotting
@@ -632,6 +642,7 @@ plot_distribution_base <- function(data,
 
     ## Adding legend
     if (is.list(legend)) {
+        legend$x <- gsub("!$", "", legend$x) # Removing trailing ! if specified
         # Renaming arguments
         names(legend)[names(legend) == "labeller"] <- "legend"
         args   <- list(col = col, lty = lty, lwd = lwd, bty = "n", inset = c(0, 0.05))
@@ -750,3 +761,20 @@ tinyplot_feature_warning <- function(x) {
 }
 
 
+find_xlim <- function(x, p = c(0.001, 0.999)) {
+  ## quantile for "average probability"
+  xq <- quantile(x, p, elementwise = FALSE, drop = FALSE)
+  xlim <- c(
+    uniroot(function(z) mean(cdf(x, z)) - p[1], range(xq[, 1L]) + c(-0.1, 0.1))$root,
+    uniroot(function(z) mean(cdf(x, z)) - p[2], range(xq[, 2L]) + c(-0.1, 0.1))$root
+  )
+
+  ## rounding for discrete
+  if (any(is_discrete(x))) xlim <- c(floor(xlim[1L]), ceiling(xlim[2L]))
+
+  ## adjust to range
+  xrg <- range(support(x))
+  xlim <- c(max(xrg[1L], xlim[1L]), min(xrg[2L], xlim[2L]))
+
+  return(xlim)
+}
