@@ -134,7 +134,8 @@ plot.distribution <- function(x, which = c("pdf", "cdf", "score", "hessian"),
 
     ## Plot title
     if (is.null(main)) {
-        main <- if (length(x) == 1L) format(x) else gsub("\\s?=\\s+?[\\-\\.+0-9]+", "", format(x[1L]))
+        pattern <- "\\s*=\\s*[+-]?(?:\\d*\\.)?\\d+(?:[eE][+-]?\\d+)?"
+        main <- if (length(x) == 1L) format(x) else gsub(pattern, "", format(x[1L]), perl = TRUE)
     }
 
     ## Distribution type
@@ -153,38 +154,25 @@ plot.distribution <- function(x, which = c("pdf", "cdf", "score", "hessian"),
     if (is.numeric(auc) && diff(auc) <= 0) stop("argument 'auc' misspecified, results in difference of <= 0")
 
     ## Calculating support points 'x'
-    if (dist_type == "continuous" && length(x) == 1L) {
-        ## If there is only one continuous distribution, we simply take a series of quantiles
-        tmp <- seq(0.1, 0.9, by = 0.1)
-        at  <- c(tmp / 1000, tmp / 100, seq(0.01, 0.99, by = 0.005), rev(1 - tmp / 100), rev(1 - tmp / 1000)) # n = 233
-        at  <- at[at >= plim[1] & at <= plim[2L]]
-        at <- if (length(at) < length.out) seq(plim[1L], plim[2L], length.out = length.out) else at
-        at <- quantile(x, at)
+    if (is.null(xlim)) {
+        s <- support(x, drop = FALSE)
+        s <- c(min(s[, 1], na.rm = TRUE), max(s[, 2], na.rm = TRUE))
+
+        q <- quantile(x, probs = plim, elementwise = FALSE, drop = FALSE)
+        q <- c(min(q[, 1], na.rm = TRUE), max(q[, 2], na.rm = TRUE))
+        ##q <- quantile(x, probs = c(0.01, 0.99), elementwise = FALSE, drop = FALSE)
+        ##q <- c(median(q[, 1], na.rm = TRUE), median(q[, 2], na.rm = TRUE))
+
+        at_lim <- matrix(c(s, q), ncol = 2, byrow = TRUE)
+        at_lim <- apply(at_lim, MARGIN = 2, function(x) min(x[is.finite(x)]))
+    } else { at_lim <- xlim }
+
+    ## Sequence where to evaluate the distribution(s)
+    at <- if (dist_type == "discrete") {
+        seq.int(floor(at_lim[1]), ceiling(at_lim[2]), by = 1L)
     } else {
-        ## Searching for a 'common' grid for all distributions
-        if (is.null(xlim)) {
-            s <- support(x, drop = FALSE)
-            s <- c(min(s[, 1], na.rm = TRUE), max(s[, 2], na.rm = TRUE))
-
-            q <- quantile(x, probs = plim, elementwise = FALSE, drop = FALSE)
-            q <- c(min(q[, 1], na.rm = TRUE), max(q[, 2], na.rm = TRUE))
-            ##q <- quantile(x, probs = c(0.01, 0.99), elementwise = FALSE, drop = FALSE)
-            ##q <- c(median(q[, 1], na.rm = TRUE), median(q[, 2], na.rm = TRUE))
-
-            at_lim <- matrix(c(s, q), ncol = 2, byrow = TRUE)
-            at_lim <- apply(at_lim, MARGIN = 2, function(x) min(x[is.finite(x)]))
-        } else { at_lim <- xlim }
-
-        ## Sequence where to evaluate the distribution(s)
-        at <- if (dist_type == "discrete") {
-            seq.int(floor(at_lim[1]), ceiling(at_lim[2]), by = 1L)
-        } else {
-            seq(at_lim[1], at_lim[2], length.out = length.out)
-        }
+        seq(at_lim[1], at_lim[2], length.out = length.out)
     }
-
-    ## Setting xlim for base plots (tinyplot will figure it out itself if NULL)
-    if (plot == "base" && is.null(xlim)) xlim <- range(at)
 
     ## Calculating dodge distance
     dodge <- if (isTRUE(dodge)) 0.3 else dodge
@@ -219,10 +207,7 @@ plot.distribution <- function(x, which = c("pdf", "cdf", "score", "hessian"),
             c(min(0, min(data[, grep(which, names(data), value = TRUE)], na.rm = TRUE)),
               max(1, max(data[, grep(which, names(data), value = TRUE)], na.rm = TRUE)))
         } else {
-            ## Tinyplot: simply do not specify and let it decide.
-            if (plot == "tinyplot" ) NULL else {
-                range(data[, grep(which, names(data), value = TRUE)], na.rm = TRUE)
-            }
+            NULL
         }
     }
 
@@ -380,7 +365,7 @@ plot_distribution_tinyplot <- function(data,
     lab_map <- which(!duplicated(data$id))
     lab_map <- setNames(data$label[lab_map], data$id[lab_map])
 
-    # # Setting up legend
+    ## Setting up legend
     if (isTRUE(legend)) list(x = "right!") ## default legend position
     if (is.list(legend)) {
         if (!"x" %in% names(legend) || is.null(legend$x)) legend$x <- "right!"
@@ -466,6 +451,7 @@ plot_distribution_tinyplot <- function(data,
 ## Helper function for base plot graphics
 #' @importFrom grDevices adjustcolor hcl.colors
 #' @importFrom graphics abline lines matplot points polygon segments
+#' @importFrom graphics legend
 plot_distribution_base <- function(data,
                                    xlim = NULL, ylim = NULL,
                                    xlab = NA, ylab = NA, main = NULL,
@@ -509,7 +495,9 @@ plot_distribution_base <- function(data,
     ## Plot type
     if (dist_type == "continuous") {
         ## Helper function for plotting
-        plotfun <- function(d, ylab) {
+        plotfun <- function(d, ylab, xlim = NULL, ylim = NULL) {
+            if (is.null(ylim)) ylim <- range(d[, grep(which, names(d), value = TRUE)], na.rm = TRUE)
+
             ## Restructuring data set
             tmp <- split(d, d$label)
             x   <- tmp[[1L]]$x
@@ -518,6 +506,7 @@ plot_distribution_base <- function(data,
             p   <- do.call(cbind, lapply(setNames(tmp, n), function(x) x[, which]))
 
             ## ylim null? Take range
+            if (is.null(xlim)) xlim <- range(d$x, na.rm = TRUE)
             if (is.null(ylim)) ylim <- range(d[, grep(which, names(d), value = TRUE)], na.rm = TRUE)
 
             ## Plotting: base plot, adding horizontal reference lines, add matplot
@@ -530,7 +519,7 @@ plot_distribution_base <- function(data,
             }
 
             ## Adding 'results'
-            matplot(x, p, type = type, lty = lty, lwd = lwd, add = TRUE, col = col)
+            matplot(x, p, type = type, lty = lty, lwd = lwd, add = TRUE, col = col, pch = pch, cex = cex)
 
             ## Adding numeric approximations?
             if (paste0("num_", which) %in% names(d)) {
@@ -552,10 +541,12 @@ plot_distribution_base <- function(data,
 
         # pdf/cdf: one single plot
         if (which %in% c("pdf", "cdf")) {
-            plotfun(data, ylab = ylab)
+            plotfun(data, ylab = ylab, xlim = xlim, ylim = ylim)
         # score: plot one derivative at a time
         } else if (which %in% c("score", "hessian")) {
-            for (p in levels(data$parameter)) plotfun(data[data$parameter == p], sprintf("%s (%s)", ylab, p))
+            for (p in levels(data$parameter)) {
+                plotfun(data[data$parameter == p, ], sprintf("%s (%s)", ylab, p), xlim = xlim, ylim = ylim)
+            }
         } else {
             stop("base plotting method for which = \"", which, "\" not implemented yet")
         }
@@ -594,6 +585,8 @@ plot_distribution_base <- function(data,
         }
 
         ## Adjusting x limits to give enough room for dodging
+        if (is.null(ylim)) ylim <- range(data[, grep(which, names(data), value = TRUE)], na.rm = TRUE)
+        if (is.null(xlim)) xlim <- range(data$x, na.rm = TRUE)
         xlim <- xlim + c(min(offset), max(offset))
 
         ## Start plotting
@@ -637,8 +630,11 @@ plot_distribution_base <- function(data,
 
     ## Adding legend
     if (is.list(legend)) {
-        legend(legend$x, title = legend$title, legend = legend$labeller,
-               col = col, lty = lty, lwd = lwd, bty = "n", inset = c(0, 0.05))
+        # Renaming arguments
+        names(legend)[names(legend) == "labeller"] <- "legend"
+        args   <- list(col = col, lty = lty, lwd = lwd, bty = "n", inset = c(0, 0.05))
+        legend <- c(legend, args[!names(args) %in% names(legend)])
+        do.call(graphics::legend, legend)
     }
 }
 
