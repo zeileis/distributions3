@@ -77,10 +77,11 @@ type_distribution_dtype <- function(d, x) {
     if (length(idx <- which(dtype == "mixed")) > 0L) {
         sup <- support(d[idx])
 
-        dtype[x     == sup[, "min"]] <- "discrete"
-        dtype[x     == sup[, "max"]] <- "discrete"
+        dtype[idx[x[idx] == sup[, "min"]]] <- "discrete"
+        dtype[idx[x[idx] == sup[, "max"]]] <- "discrete"
         dtype[dtype == "mixed"]      <- "continuous"
     }
+
     return(dtype)
 }
 
@@ -169,13 +170,13 @@ type_distribution <- function(dcol = "distribution", dodge = 0.5, fixed.dodge = 
             ax <- c(type_distribution_subset_args(args, k),
                     list(auc = state$auc, alpha = state$alpha))
             do.call(type_distribution_draw_area, ax)
-        }
 
-        for (k in cont_groups) {
             ax <- type_distribution_subset_args(args, k)
             do.call(type_distribution_draw_continuous, ax)
         }
 
+
+        ## Discrete: one group per distribution within this panel
         if (length(idx_disc) > 0L) {
             ax <- c(type_distribution_subset_args(args, idx_disc),
                     list(auc = state$auc, bgcol = state$bgcol, dodge = state$dodge))
