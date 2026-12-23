@@ -93,7 +93,7 @@ force using base graphics or tinyplot.}
 
 \item{dodge}{logical or single numeric value in \verb{[0, 1.0]}. Used for plotting
 stems for discrete cases, defaulting to \code{TRUE} (equivalent to \code{dodge = 0.5}).
-\code{FALSE} suppresses the stems, numeric values allow to adjust the dodging.}
+\code{FALSE} suppresses stems and dodging, numeric values allow to adjust the dodging.}
 
 \item{theme}{\code{NULL} or tinyplot theme (tinyplot only).}
 

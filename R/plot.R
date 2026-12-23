@@ -524,8 +524,21 @@ plot_distribution_base <- function(data,
     params    <- attr(data, "params") # Parameter names
     dist_type <- attr(data, "dist_type")
 
-    if (is.null(col)) col <- hcl.colors(nlevels(data$id), "ag_Sunset")
+    ## Same fallback as the tinyplot engine: with more than 'nmax' distributions
+    ## we use a continuous colour scale (index) and a colour bar instead of a
+    ## legend with one entry per distribution.
+    colormap <- if (nd > 1L && nd > nmax) TRUE else FALSE
+    colormap <- colormap && is.list(legend) && is.null(col)
 
+    ## Widen the right margin to make room for the colour bar. Restored on exit.
+    if (colormap) {
+        op <- par(mar = par("mar") + c(0, 0, 0, 1.5))
+        on.exit(par(op))
+    }
+
+    ## Default palette/default colors
+    palette <- if (colormap || (nd > 1L && nd > nmax)) "viridis" else if (is.null(col)) "ag_Sunset" else NULL
+    if (is.null(col)) col <- hcl.colors(nlevels(data$id), palette)
 
     ## Calculate offset for dodging
     dodge <- if (isTRUE(dodge)) 0.25 else dodge
@@ -603,16 +616,26 @@ plot_distribution_base <- function(data,
     if (which %in% c("pdf", "cdf")) {
         ## pdf/cdf: one single plot
         plotfun(data, ylab = ylab, xlim = xlim, ylim = ylim)
+        plot_legend_base(nd, legend, colormap, palette, col, lty, lwd)
     } else {
         ## score/hessian
         for (tmp in split(data, data$parameter)) {
             ylab <- sprintf("%s (%s)", which, tmp$parameter[1])
             plotfun(tmp, ylab = ylab, xlim = xlim, ylim = ylim)
+            plot_legend_base(nd, legend, colormap, palette, col, lty, lwd)
         }
     }
+}
 
-    ## Adding legend
-    if (is.list(legend)) {
+
+## Helper function for drawing the legend when using base plot engine.
+## Uses plot_colorbar_base if the color map is continuous, else
+## legend() if needed.
+plot_legend_base <- function(nd, legend, colormap, palette, col, lty, lwd) {
+    ## If 'palette' is string we draw a colormap. Else standard legend is plotted.
+    if (colormap) {
+        plot_colorbar_base(nd, palette)
+    } else if (is.list(legend)) {
         legend$x <- gsub("!$", "", legend$x) # Removing trailing ! if specified
         # Renaming arguments
         names(legend)[names(legend) == "labeller"] <- "legend"
@@ -620,6 +643,37 @@ plot_distribution_base <- function(data,
         legend <- c(legend, args[!names(args) %in% names(legend)])
         do.call(graphics::legend, legend)
     }
+    invisible(NULL)
+}
+
+## Colour bar for the continuous colour scale (index 1, ..., nd), drawn in the
+## right margin of the current plot. Base graphics has no colour bar legend.
+## Colours follow the palette used in plot_distribution_base(): low index at
+## the bottom, high index at the top.
+#' @importFrom grDevices as.raster
+#' @importFrom graphics par axis rasterImage text grconvertX grconvertY
+plot_colorbar_base <- function(nd, palette, title = "index") {
+    usr <- par("usr")
+    ## Bar position in device coordinates (inside the widened right margin)
+    xr  <- grconvertX(usr[2L], from = "user", to = "ndc")
+    x0  <- grconvertX(xr + 0.01, from = "ndc", to = "user")
+    x1  <- grconvertX(xr + 0.03, from = "ndc", to = "user")
+    pal <- hcl.colors(nd, palette)
+
+    rasterImage(as.raster(matrix(rev(pal), ncol = 1L)),
+                xleft = x0, ybottom = usr[3L], xright = x1, ytop = usr[4L], xpd = NA)
+
+    ## Tick labels at pretty values in [1, nd]
+    at  <- pretty(seq_len(nd))
+    at  <- at[at >= 1 & at <= nd]
+    yat <- usr[3L] + (at - 1) / (nd - 1) * (usr[4L] - usr[3L])
+    xlb <- grconvertX(xr + 0.025, from = "ndc", to = "user")
+    text(xlb, yat, labels = format(at), pos = 4, xpd = NA, cex = 0.8)
+
+    ## Title above the bar
+    yt <- grconvertY(grconvertY(usr[4L], from = "user", to = "ndc") + 0.03, from = "ndc", to = "user")
+    text((x0 + x1) / 2, yt, labels = title, xpd = NA, cex = 0.9)
+    invisible(NULL)
 }
 
 
@@ -753,3 +807,4 @@ find_xlim <- function(x, p = c(0.001, 0.999)) {
 
   return(xlim)
 }
+

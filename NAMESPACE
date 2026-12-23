@@ -684,17 +684,24 @@ export(variance)
 import(stats)
 importFrom(grDevices,
   adjustcolor,
+  as.raster,
   hcl.colors
 )
 importFrom(graphics,
   abline,
+  axis,
+  grconvertX,
+  grconvertY,
   hist,
   legend,
   lines,
   matplot,
+  par,
   points,
   polygon,
-  segments
+  rasterImage,
+  segments,
+  text
 )
 importFrom(parallel,detectCores)
 importFrom(rlang,
