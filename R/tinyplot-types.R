@@ -8,9 +8,21 @@ type_distribution_subset_args <- function(args, idx) {
 
 ## Lines through the continuous points, ordered by x.
 ## Used for both, plot = "tinyplot" and plot = "base"
-type_distribution_draw_continuous <- function(ix, iy, icol, ilty, ilwd, dtype, ...) {
-    o <- order(ix)
-    lines(ix[o], iy[o], col = icol, lty = ilty, lwd = ilwd)
+type_distribution_draw_continuous <- function(ix, iy, icol, ilty, ilwd, iid, dtype, ...) {
+    ## If length(ix) == length(iid) and iid contains different levels,
+    ## we have to split the data. This is important when using a continuous
+    ## color scale, as we get all data points at once (not grouped).
+    if (length(ix) < length(iid) || nlevels(iid) == 1L) {
+        o <- order(ix)
+        lines(ix[o], iy[o], col = icol, lty = ilty, lwd = ilwd)
+    } else {
+        for (uid in levels(iid)) {
+            idx <- which(iid == uid)
+            ux <- ix[idx]; uy <- iy[idx]; ucol <- icol[idx]
+            o <- order(ux)
+            lines(ux[o], uy[o], col = ucol, lty = ilty, lwd = ilwd)
+        }
+    }
 }
 
 ## Stems from 0 up to each point, then the points on top.
@@ -106,6 +118,10 @@ type_distribution <- function(dcol = "distribution", dodge = 0.5, fixed.dodge = 
         if (!is.data.frame(full) || !dcol %in% names(full))
           stop("type_my_custom_type() needs `data = ` containing the column '", dcol, "'")
 
+        ## Store original id; used for plotting continuous lines, especially
+        ## important if using a continuous color scale.
+        state$id <- full$id
+
         ## For each data point calculate if discrete or continuous.
         ## Setting `dist_type` factor variable.
         dtype <- type_distribution_dtype(full[[dcol]], full$x)
@@ -149,7 +165,8 @@ type_distribution <- function(dcol = "distribution", dodge = 0.5, fixed.dodge = 
         }
 
         if (length(idx_cont) > 0L){
-            ax <- type_distribution_subset_args(args, idx_cont)
+            ax <- c(type_distribution_subset_args(args, idx_cont),
+                    list(iid = state$id))
             do.call(type_distribution_draw_continuous, ax)
         }
 
