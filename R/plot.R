@@ -44,7 +44,7 @@
 #'        force using base graphics or tinyplot.
 #' @param dodge logical or single numeric value in `[0, 1.0]`. Used for plotting
 #'        stems for discrete cases, defaulting to `TRUE` (equivalent to `dodge = 0.5`).
-#'        `FALSE` suppresses the stems, numeric values allow to adjust the dodging.
+#'        `FALSE` suppresses stems and dodging, numeric values allow to adjust the dodging.
 #' @param theme `NULL` or tinyplot theme (tinyplot only).
 #' @param facet `NULL` or custom facetting argument (tinyplot only).
 #' @param facet.args `NULL` or list forwarded to tinyplot (tinyplot only).
@@ -429,7 +429,7 @@ plot_distribution_tinyplot <- function(data,
             f <- paste(which, "~ x | as.numeric(id)")
             legend$title <- "index"
             legend$labeller <- NULL
-        } else if (nd > nmax && is.numeric(dodge) && dist_type == "discrete") {
+        } else if (nd > nmax && dist_type == "discrete") {
             f <- paste(which, "~ x | as.numeric(id)")
             legend$title <- "index"
             legend$labeller <- NULL
@@ -454,7 +454,7 @@ plot_distribution_tinyplot <- function(data,
     ## TODO: That dodging does not work as expected ... this is a quick approach/idea
     dodge <- if (!isTRUE(dodge)) dodge else 0.1
 
-    if (identical(facet, "by")) {
+    if (!isFALSE(dodge) && identical(facet, "by")) {
         dodge <- 0
     } else if (!isFALSE(dodge)) {
         dodge <- if (dist_type == "continuous" || nd == 1) 0 else dodge
@@ -748,7 +748,7 @@ find_xlim <- function(x, p = c(0.001, 0.999)) {
   if (any(is_discrete(x))) xlim <- c(floor(xlim[1L]), ceiling(xlim[2L]))
 
   ## adjust to range
-  xrg <- range(support(x))
+  xrg  <- range(support(x, drop = FALSE))
   xlim <- c(max(xrg[1L], xlim[1L]), min(xrg[2L], xlim[2L]))
 
   return(xlim)
