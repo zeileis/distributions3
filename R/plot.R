@@ -496,7 +496,7 @@ plot_distribution_tinyplot <- function(data,
     if (is.null(facet.args)) facet.args <- list(free = TRUE)
     facet.args <- plot_arg2namedlist(facet.args, list(free = TRUE))
     if (facet.args$free && !is.null(ylim)) facet.args$free <- FALSE
-    facet.args$labeller <- labeller
+    if (grepl("^(cdf|pdf)$", which)) facet.args$labeller <- labeller
 
     ## Setting up dodging (only if continuous AND number of distributions is > 1),
     ## height of reference lines if requested, as well as the default tinyplot plot type.
