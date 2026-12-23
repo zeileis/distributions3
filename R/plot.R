@@ -56,10 +56,10 @@
 #'        used for plotting is returned. Can be set to `"base"` or `"tinyplot"` to
 #'        force using base graphics or tinyplot.
 #' @param dodge logical or single numeric value in `[0, 1)`. Horizontally offsets the stems
-#'        of discrete distributions so they do not overlap. Dodging is only applied when
-#'        between two and `nmax` distributions are plotted. `TRUE` (default) uses the
-#'        default width of the engine (0.1 for tinyplot, 0.25 for base graphics), a numeric
-#'        value sets the width. `FALSE` turns dodging off; stems are still drawn.
+#'        of discrete distributions so they do not overlap. Dodging is only
+#'        applied when between two and `nmax` distributions are plotted. `TRUE`
+#'        (default) uses the default width of the engine, a numeric value sets
+#'        the width. `FALSE` turns of dodging and disables drawing of stems.
 #' @param theme `NULL` or tinyplot theme (tinyplot only).
 #' @param facet `NULL` or custom faceting argument (tinyplot only). For score and hessian
 #'        the default is to facet by parameter.
@@ -142,11 +142,15 @@
 #' ## Note that 'theme', 'facet', and facet.args need tinyplot
 #' if (requireNamespace("tinyplot", quietly = TRUE)) {
 #'   plot(X, theme = "clean2", facet = id ~ 1)
-#'   plot(X, theme = "clean2", which = "cdf", facet = label ~ 1,
-#'        legend = FALSE, auc = c(2, 3))
 #'   plot(X, theme = "clean2", which = "score")
 #'   plot(X, theme = "clean2", which = "hessian",
 #'        facet.args = list(free = FALSE))
+#'
+#'   ## Custom faceting
+#'   plot(X, theme = "clean2", which = "cdf", facet = label ~ 1,
+#'        legend = FALSE, auc = c(2, 3))
+#'   plot(X, theme = "clean2", which = "hessian",
+#'        facet = id ~ parameter, facet.args = list(free = FALSE))
 #' }
 #'
 #' ## Many distributions: continuous color scale instead of a legend
@@ -314,12 +318,10 @@ plot.distribution <- function(x, which = c("pdf", "cdf", "score", "hessian"),
     legend <- if (isTRUE(legend)) list(x = lpos) else legend
 
     ## (3) Legend labeller
-    labidx   <- which(!duplicated(data$id))
     labtitle <- paste(names(as.list(x)), collapse = ", ") # default title
-    labeller <- setNames(data$label[labidx], data$id[labidx])
 
     ## (4) Extending the named list. Ensure we have x=, title=, and labeller=
-    legend   <- plot_arg2namedlist(legend, list(x = lpos, labeller = labeller, title = labtitle))
+    legend   <- plot_arg2namedlist(legend, list(x = lpos, title = labtitle, labeller = NULL))
 
     ## Setting up shared/common plotting arguments
     args <- list(xlim    = xlim,    ylim       = ylim,
@@ -463,17 +465,6 @@ plot_distribution_tinyplot <- function(data,
     params    <- attr(data, "params") # Parameter names
     dist_type <- attr(data, "dist_type")
 
-    ## Legend labeller
-    lab_map <- which(!duplicated(data$id))
-    lab_map <- setNames(data$label[lab_map], data$id[lab_map])
-
-    ## Setting up legend
-    if (isTRUE(legend)) list(x = "right!") ## default legend position
-    if (is.list(legend)) {
-        if (!"x" %in% names(legend) || is.null(legend$x)) legend$x <- "right!"
-        legend$labeller <- lab_map
-    }
-
     ## Setting up formula and faceting if required
     if (is.null(formula)) {
         if (nd == 1L) {
@@ -492,15 +483,18 @@ plot_distribution_tinyplot <- function(data,
         }
         formula <- as.formula(f)
     }
-    if (is.null(facet) && "parameter" %in% names(data)) {
-        facet <- as.formula("~ parameter")
-    }
+
+    ## Default faceting for score/hessian
+    if (is.null(facet) && "parameter" %in% names(data)) facet <- as.formula("~ parameter")
 
     ## Setting up facet arguments and legend if required
     if (is.null(facet.args)) facet.args <- list(free = TRUE)
-    facet.args <- plot_arg2namedlist(facet.args, list(free = TRUE))
+    facet.args <- plot_arg2namedlist(facet.args, list(free = TRUE, labeller = NULL))
     if (facet.args$free && !is.null(ylim)) facet.args$free <- FALSE
 
+    ## Setting up labeller
+    labeller <- get_plot_labeller(data)
+    if (is.list(legend) && is.null(legend$labeller)) legend$labeller <- labeller[[1]]
 
     ## Setting up dodging (only if continuous AND number of distributions is > 1),
     ## height of reference lines if requested, as well as the default tinyplot plot type.
@@ -589,6 +583,10 @@ plot_distribution_base <- function(data,
         on.exit(par(op))
     }
 
+    ## For base plot (where we do not allow for custom faceting)
+    ## we can use the default labeller
+    if (is.list(legend) && is.null(legend$labeller)) legend$labeller <- get_plot_labeller(data)[[1L]]
+
     ## Default palette/default colors
     palette <- if (colormap || (nd > 1L && nd > nmax)) "viridis" else if (is.null(col)) "ag_Sunset" else NULL
     if (is.null(col)) col <- hcl.colors(nlevels(data$id), palette)
@@ -638,7 +636,7 @@ plot_distribution_base <- function(data,
 
             if (length(idx_disc) > 0L) {
                 ax <- c(type_distribution_subset_args(args, idx_disc),
-                        list(auc = auc, bgcol = bgcol))
+                        list(auc = auc, bgcol = bgcol, dodge = dodge))
                 ax$ix <- ax$ix + offset[i]
                 do.call(type_distribution_draw_discrete, ax)
             }
@@ -842,6 +840,13 @@ tinyplot_feature_warning <- function(x) {
     return(names(default))
 }
 
+## Setting up the labeller. If `facet` is 
+get_plot_labeller <- function(x, formula = NULL, facet = NULL) {
+    ## If facet is NULL (used for base plotting) we return
+    ## a list of length 1 containing the default labeller.
+    labidx   <- which(!duplicated(x$id))
+    return(list(id = setNames(x$label[labidx], x$id[labidx])))
+}
 
 find_xlim <- function(x, p = c(0.001, 0.999)) {
   ## quantile for "average probability"
