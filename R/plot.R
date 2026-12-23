@@ -219,9 +219,12 @@ plot.distribution <- function(x, which = c("pdf", "cdf", "score", "hessian"),
     ref <- plot_arg2namedlist(ref, list(col = "gray50", lwd = 1.5, lty = 1))
 
     ## Undocumented feature, evaluate user argument and extend if required
-    num_approx <- plot_arg2namedlist(list(...)$num_approx,
-            list(col = "gray50", pch = 1, cex = NULL, lwd = 2, lty = 3,
-                 deriv.method = if (requireNamespace("numDeriv", quietly = TRUE)) "grad" else "numDeriv"))
+    ## Disabled if type is not NULL
+    num_approx <- if (is.null(type)) {
+        plot_arg2namedlist(list(...)$num_approx,
+                list(col = "gray50", pch = 1, cex = NULL, lwd = 2, lty = 3,
+                     deriv.method = if (requireNamespace("numDeriv", quietly = TRUE)) "grad" else "numDeriv"))
+    } else { FALSE }
 
     ## If plot is not FALSE, automatically detect which 'engine' to use
     ## if plot equals FALSE, or ensure 'tinyplot' is installed if plot = "tinyplot"
@@ -455,7 +458,7 @@ plot_distribution_tinyplot <- function(data,
                                        ref        = FALSE, # expected to be FALSE list(col=, lwd=, lty=)
                                        num_approx = FALSE, # expected to be FALSE or list(col=, pch=, cex=, lwd=, lty=, deriv.method=)
                                        legend     = FALSE, # expected to be FALSE or a list(x=, labeller=, title=, ...)
-                                       formula = NULL, nmax = 10L, auc = NULL, alpha = 0.2,
+                                       nmax = 10L, auc = NULL, alpha = 0.2,
                                        facet = NULL, facet.args = NULL, theme = NULL, ...) {
 
     ## Extracting attributes for handling the plot
@@ -465,24 +468,22 @@ plot_distribution_tinyplot <- function(data,
     params    <- attr(data, "params") # Parameter names
     dist_type <- attr(data, "dist_type")
 
-    ## Setting up formula and faceting if required
-    if (is.null(formula)) {
-        if (nd == 1L) {
-            f <- paste(which, "~ x")
-        } else if (nd > nmax && dist_type == "continuous") {
-            f <- paste(which, "~ x | as.numeric(id)")
-            legend$title <- "index"
-            legend$labeller <- NULL
-        } else if (nd > nmax && dist_type == "discrete") {
-            f <- paste(which, "~ x | as.numeric(id)")
-            legend$title <- "index"
-            legend$labeller <- NULL
-            dodge <- FALSE
-        } else {
-            f <- paste(which, "~ x | id")
-        }
-        formula <- as.formula(f)
+    ## Setting up default formula (can't be changed by the user)
+    if (nd == 1L) {
+        f <- paste(which, "~ x")
+    } else if (nd > nmax && dist_type == "continuous") {
+        f <- paste(which, "~ x | as.numeric(id)")
+        legend$title <- "index"
+        legend$labeller <- NULL
+    } else if (nd > nmax && dist_type == "discrete") {
+        f <- paste(which, "~ x | as.numeric(id)")
+        legend$title <- "index"
+        legend$labeller <- NULL
+        dodge <- FALSE
+    } else {
+        f <- paste(which, "~ x | id")
     }
+    formula <- as.formula(f)
 
     ## Default faceting for score/hessian
     if (is.null(facet) && "parameter" %in% names(data)) facet <- as.formula("~ parameter")
