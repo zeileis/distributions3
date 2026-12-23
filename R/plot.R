@@ -1,20 +1,29 @@
 
-
 #' Plot Method for Distribution Objects
+#'
+#' Plots the probability density function (pdf), cumulative distribution function
+#' (cdf), score, or hessian of one or more distributions. Continuous, discrete, and
+#' mixed distributions are supported. Plotting uses tinyplot if installed, otherwise
+#' base graphics.
 #'
 #' @param x object of class `distribution`.
 #' @param which one of `"pdf"` (default), `"cdf"`, `"score"` or `"hessian"`.
-#' @param xlim,ylim y-axis and x-axis limits, both defaulting to `NULL`. By default
-#'        both are chosen automatically. Defines the limits for
-#'        the support points along x (see also `plim`).
+#' @param xlim,ylim numeric vectors of length two with the limits of the x-axis and
+#'        the y-axis. Both default to `NULL` and are chosen automatically. `xlim` also
+#'        defines the range of support points at which the distributions are evaluated
+#'        (see `plim`).
 #' @param plim numeric vector of probabilities of length two, defaulting to
-#'        `[0.001, 0.999]` used to calculate support points along the x- axis.
+#'        `[0.001, 0.999]`, used to calculate the support points along the x-axis.
 #'        Overwritten by `xlim` if specified.
-#' @param xlab a title for the x axis. If `NULL` (default) no axis title is drawn.
-#' @param ylab a title for the y axis. A default title is drawn if set `NULL` (default).
-#' @param main `NULL` or character, overall title for the plot.
+#' @param xlab a title for the x-axis. If `NULL` (default) no axis title is drawn.
+#' @param ylab a title for the y-axis. If `NULL` (default) a title is drawn based on
+#'        `which`. For score and hessian the parameter name is added, e.g., `"score (mu)"`.
+#' @param main `NULL` or character, overall title for the plot. If `NULL` (default) the
+#'        distribution(s) are used as title.
 #' @param lwd numeric, default line width.
-#' @param col `NULL` or a set of colors used for plotting.
+#' @param col `NULL` or a vector of colors used for the distributions, recycled if needed.
+#'        If `NULL` (default), a qualitative palette is used. With more than `nmax`
+#'        distributions a continuous color scale is used instead (see Details).
 #' @param legend logical, single character, or list. Allows for the following options:
 #'        - NULL (default): Draws a legend if `x` contains more than one distribution, else set `FALSE`.
 #'        - TRUE: Enforces drawing a legend.
@@ -26,36 +35,47 @@
 #'        - A named list controlling position and title, where `x` defines the positioning,
 #'          `title` overwrites the default title. E.g., `list(x = "bottom", title = "distribution")`
 #'          or `list(x = "left", title = NA)` to suppress the legend title.
+#'        With more than `nmax` distributions and `col = NULL`, the legend is replaced by a
+#'        continuous color scale titled `"index"` (a color bar drawn in the right margin for
+#'        base graphics). `FALSE` disables the legend and the color bar.
 #' @param ref logical or list. Should horizontal reference lines be drawn? The following options are available:
 #'        - TRUE (default): Draw reference lines when plotting pdf or cdf.
 #'        - FALSE (or NULL): Do not draw reference lines.
 #'        - A named list containing `col`, `lwd`, and/or `lty` to specify color, line width, and/or line type
 #'          for the reference lines. Extra elements will be ignored, unspecified elements set to default.
 #' @param auc `NULL` or numeric. Used to colorize sections (i.e., 'area under
-#'        the curve'). A single numeric defines the upper limit, a vector of length
-#'        two specify the lower and upper limit for the area to be drawn. For
-#'        continuous distributions this is only used when the pdf or cdf is plotted.
-#' @param lower.tail logical, defaults to `TRUE`. Used only if `auc` is numeric of length 1 to
-#'        color the upper tail.
+#'        the curve'). A single numeric defines the limit of the area (see `lower.tail`),
+#'        a vector of length two specifies the lower and upper limit of the area. For
+#'        continuous distributions this is only used when the pdf or cdf is plotted. For
+#'        discrete distributions, stems outside the area are drawn in gray.
+#' @param lower.tail logical, defaults to `TRUE`. Used only if `auc` is numeric of length 1:
+#'        `TRUE` colors the lower tail `(-Inf, auc]`, `FALSE` colors the upper tail `[auc, Inf)`.
 #' @param alpha numeric value in `[0, 1]` used when coloring area under the curve (see `auc`).
 #' @param plot if `TRUE` (default) the results are plotted using tinyplot (if installed)
 #'        or R base graphics. When set `FALSE` no plot is created, but the data set
 #'        used for plotting is returned. Can be set to `"base"` or `"tinyplot"` to
 #'        force using base graphics or tinyplot.
-#' @param dodge logical or single numeric value in `[0, 1.0]`. Used for plotting
-#'        stems for discrete cases, defaulting to `TRUE` (equivalent to `dodge = 0.5`).
-#'        `FALSE` suppresses stems and dodging, numeric values allow to adjust the dodging.
+#' @param dodge logical or single numeric value in `[0, 1)`. Horizontally offsets the stems
+#'        of discrete distributions so they do not overlap. Dodging is only applied when
+#'        between two and `nmax` distributions are plotted. `TRUE` (default) uses the
+#'        default width of the engine (0.1 for tinyplot, 0.25 for base graphics), a numeric
+#'        value sets the width. `FALSE` turns dodging off; stems are still drawn.
 #' @param theme `NULL` or tinyplot theme (tinyplot only).
-#' @param facet `NULL` or custom facetting argument (tinyplot only).
-#' @param facet.args `NULL` or list forwarded to tinyplot (tinyplot only).
-#' @param length.out positive integer, only used when plotting multiple continuous/mixed distributions.
-#'        Defines at how many support points along the x-axis are used, defaults to 201L.
+#' @param facet `NULL` or custom faceting argument (tinyplot only). For score and hessian
+#'        the default is to facet by parameter.
+#' @param facet.args `NULL` or list forwarded to tinyplot (tinyplot only). Defaults to
+#'        `list(free = TRUE)`; free scales are switched off if `ylim` is specified.
+#' @param length.out positive integer, number of support points along the x-axis used for
+#'        continuous and mixed distributions, defaults to 201L. Discrete distributions are
+#'        evaluated at all integers in the plotting range.
 #' @param class `NULL` (default) or one of `"data.frame"` or `"tibble"` (see Return section).
 #'        If `NULL` it is set to `"tibble"` if the tibble package is loaded, else `"data.frame"`.
-#' @param type `NULL` or custom type used for plotting. See `?plot` for options to be
-#'        used with base and `?tinyplot` when using tinyplot for plotting. Typically
-#'        not specified by the user.
-#' @param ... additional arguments forwarded to the internal plotting functions.
+#' @param type `NULL` or custom tinyplot type used for drawing (see `?tinyplot`). Typically
+#'        not specified by the user. Ignored by base graphics.
+#' @param ... additional arguments forwarded to the plotting engine. Options include
+#'        `nmax` (default `10L`), the number of distributions above which a continuous
+#'        color scale is used (see Details), as well as `lty`, `pch`, `cex`, and further
+#'        tinyplot arguments.
 #'
 #' @return Invisibly returns an object of class `distribution_plot` which is a
 #' data frame (or tibble data frame) with a series of additional attributes
@@ -66,14 +86,38 @@
 #'  - distribution: object of class `distribution`.
 #'  - x: support points along the x-axis the plots are based on.
 #'  - id: factor, a unique ID for each distribution.
-#'  - label: factor, label used for plotting the legend, not necessarily unique
+#'  - label: character, label used for plotting the legend, not necessarily unique
 #'    between different distributions in case the parameters are identical/equal.
 #'  - pdf, cdf, score, or hessian depending on argument `which`. In case
 #'    which is `"score"` or `"hessian"` an extra variable parameter is returned.
 #'
 #' @details
 #'
-#' * TODO: explain standard behavior.
+#' **Engines.** By default the plot is drawn with tinyplot if it is installed, otherwise
+#' with base graphics. Use `plot = "base"` or `plot = "tinyplot"` to choose explicitly.
+#' The tinyplot-only arguments (`theme`, `facet`, `facet.args`) are not supported by
+#' base graphics and produce a warning there.
+#'
+#' **Support points.** Continuous and mixed distributions are evaluated at `length.out`
+#' points within `xlim` or, if `NULL`, within the `plim` quantiles. Finite boundaries of
+#' the support are added so that discontinuities are drawn exactly.
+#'
+#' **Distribution types.** Continuous distributions are drawn as lines and discrete
+#' distributions as stems with points. For mixed distributions, points at the boundaries
+#' of the support (where the point masses are) are drawn as stems and the remaining part
+#' as a line.
+#'
+#' **Many distributions.** With more than `nmax` distributions (default 10), plotting
+#' switches to a continuous color scale indexed by the position of each distribution in
+#' `x` (index), instead of one legend entry per distribution. Dodging is then
+#' switched off.
+#'
+#' **Score and hessian.** One plot is drawn per parameter. With tinyplot these are facets;
+#' base graphics draws them one after another, so use `par(mfrow = ...)` to show them side
+#' by side.
+#'
+#' **Area under the curve.** See `auc` and `lower.tail`. `alpha` sets the transparency of
+#' the shaded area.
 #'
 #'
 #' @examples
@@ -93,18 +137,27 @@
 #' ## Set of five Normal distributions
 #' X <- Normal(1:5, 5:1 / 2.5)
 #'
+#' plot(X, which = "cdf", auc = c(2, 3), plot = "base")
+#'
 #' ## Note that 'theme', 'facet', and facet.args need tinyplot
-#' plot(X, theme = "clean2", facet = id ~ 1)
-#' plot(X, theme = "clean2", which = "cdf", facet = label ~ 1,
-#'      legend = FALSE, auc = c(2, 3))
-#' plot(X, theme = "clean2", which = "score")
-#' plot(X, theme = "clean2", which = "hessian",
-#'      facet.args = list(free = FALSE))
+#' if (requireNamespace("tinyplot", quietly = TRUE)) {
+#'   plot(X, theme = "clean2", facet = id ~ 1)
+#'   plot(X, theme = "clean2", which = "cdf", facet = label ~ 1,
+#'        legend = FALSE, auc = c(2, 3))
+#'   plot(X, theme = "clean2", which = "score")
+#'   plot(X, theme = "clean2", which = "hessian",
+#'        facet.args = list(free = FALSE))
+#' }
+#'
+#' ## Many distributions: continuous color scale instead of a legend
+#' plot(Normal(1:30), nmax = 10, plot = "base")
 #'
 #' ## Poisson distribution
 #' X <- Poisson(1:5)
 #' plot(X)
 #' plot(X, which = "hessian")
+#'
+#' @seealso [geom_auc()] for area under the curve plots with `ggplot2`.
 #'
 #' @export
 plot.distribution <- function(x, which = c("pdf", "cdf", "score", "hessian"),
