@@ -468,17 +468,21 @@ plot_distribution_tinyplot <- function(data,
     params    <- attr(data, "params") # Parameter names
     dist_type <- attr(data, "dist_type")
 
+    ## Setting up labeller
+    labeller <- get_plot_labeller(data)
+    if (is.list(legend) && is.null(legend$labeller)) legend$labeller <- labeller[[1]]
+
     ## Setting up default formula (can't be changed by the user)
     if (nd == 1L) {
         f <- paste(which, "~ x")
     } else if (nd > nmax && dist_type == "continuous") {
         f <- paste(which, "~ x | as.numeric(id)")
         legend$title <- "index"
-        legend$labeller <- NULL
+        legend$labeller <- labeller <- NULL   # Remove labeller
     } else if (nd > nmax && dist_type == "discrete") {
         f <- paste(which, "~ x | as.numeric(id)")
         legend$title <- "index"
-        legend$labeller <- NULL
+        legend$labeller <- labeller <- NULL   # Remove labeller
         dodge <- FALSE
     } else {
         f <- paste(which, "~ x | id")
@@ -490,12 +494,9 @@ plot_distribution_tinyplot <- function(data,
 
     ## Setting up facet arguments and legend if required
     if (is.null(facet.args)) facet.args <- list(free = TRUE)
-    facet.args <- plot_arg2namedlist(facet.args, list(free = TRUE, labeller = NULL))
+    facet.args <- plot_arg2namedlist(facet.args, list(free = TRUE))
     if (facet.args$free && !is.null(ylim)) facet.args$free <- FALSE
-
-    ## Setting up labeller
-    labeller <- get_plot_labeller(data)
-    if (is.list(legend) && is.null(legend$labeller)) legend$labeller <- labeller[[1]]
+    facet.args$labeller <- labeller
 
     ## Setting up dodging (only if continuous AND number of distributions is > 1),
     ## height of reference lines if requested, as well as the default tinyplot plot type.
