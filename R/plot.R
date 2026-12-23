@@ -1,20 +1,29 @@
 
-
 #' Plot Method for Distribution Objects
+#'
+#' Plots the probability density function (pdf), cumulative distribution function
+#' (cdf), score, or hessian of one or more distributions. Continuous, discrete, and
+#' mixed distributions are supported. Plotting uses tinyplot if installed, otherwise
+#' base graphics.
 #'
 #' @param x object of class `distribution`.
 #' @param which one of `"pdf"` (default), `"cdf"`, `"score"` or `"hessian"`.
-#' @param xlim,ylim y-axis and x-axis limits, both defaulting to `NULL`. By default
-#'        both are chosen automatically. Defines the limits for
-#'        the support points along x (see also `plim`).
+#' @param xlim,ylim numeric vectors of length two with the limits of the x-axis and
+#'        the y-axis. Both default to `NULL` and are chosen automatically. `xlim` also
+#'        defines the range of support points at which the distributions are evaluated
+#'        (see `plim`).
 #' @param plim numeric vector of probabilities of length two, defaulting to
-#'        `[0.001, 0.999]` used to calculate support points along the x- axis.
+#'        `[0.001, 0.999]`, used to calculate the support points along the x-axis.
 #'        Overwritten by `xlim` if specified.
-#' @param xlab a title for the x axis. If `NULL` (default) no axis title is drawn.
-#' @param ylab a title for the y axis. A default title is drawn if set `NULL` (default).
-#' @param main `NULL` or character, overall title for the plot.
+#' @param xlab a title for the x-axis. If `NULL` (default) no axis title is drawn.
+#' @param ylab a title for the y-axis. If `NULL` (default) a title is drawn based on
+#'        `which`. For score and hessian the parameter name is added, e.g., `"score (mu)"`.
+#' @param main `NULL` or character, overall title for the plot. If `NULL` (default) the
+#'        distribution(s) are used as title.
 #' @param lwd numeric, default line width.
-#' @param col `NULL` or a set of colors used for plotting.
+#' @param col `NULL` or a vector of colors used for the distributions, recycled if needed.
+#'        If `NULL` (default), a qualitative palette is used. With more than `nmax`
+#'        distributions a continuous color scale is used instead (see Details).
 #' @param legend logical, single character, or list. Allows for the following options:
 #'        - NULL (default): Draws a legend if `x` contains more than one distribution, else set `FALSE`.
 #'        - TRUE: Enforces drawing a legend.
@@ -26,36 +35,47 @@
 #'        - A named list controlling position and title, where `x` defines the positioning,
 #'          `title` overwrites the default title. E.g., `list(x = "bottom", title = "distribution")`
 #'          or `list(x = "left", title = NA)` to suppress the legend title.
+#'        With more than `nmax` distributions and `col = NULL`, the legend is replaced by a
+#'        continuous color scale titled `"index"` (a color bar drawn in the right margin for
+#'        base graphics). `FALSE` disables the legend and the color bar.
 #' @param ref logical or list. Should horizontal reference lines be drawn? The following options are available:
 #'        - TRUE (default): Draw reference lines when plotting pdf or cdf.
 #'        - FALSE (or NULL): Do not draw reference lines.
 #'        - A named list containing `col`, `lwd`, and/or `lty` to specify color, line width, and/or line type
 #'          for the reference lines. Extra elements will be ignored, unspecified elements set to default.
 #' @param auc `NULL` or numeric. Used to colorize sections (i.e., 'area under
-#'        the curve'). A single numeric defines the upper limit, a vector of length
-#'        two specify the lower and upper limit for the area to be drawn. For
-#'        continuous distributions this is only used when the pdf or cdf is plotted.
-#' @param lower.tail logical, defaults to `TRUE`. Used only if `auc` is numeric of length 1 to
-#'        color the upper tail.
+#'        the curve'). A single numeric defines the limit of the area (see `lower.tail`),
+#'        a vector of length two specifies the lower and upper limit of the area. For
+#'        continuous distributions this is only used when the pdf or cdf is plotted. For
+#'        discrete distributions, stems outside the area are drawn in gray.
+#' @param lower.tail logical, defaults to `TRUE`. Used only if `auc` is numeric of length 1:
+#'        `TRUE` colors the lower tail `(-Inf, auc]`, `FALSE` colors the upper tail `[auc, Inf)`.
 #' @param alpha numeric value in `[0, 1]` used when coloring area under the curve (see `auc`).
 #' @param plot if `TRUE` (default) the results are plotted using tinyplot (if installed)
 #'        or R base graphics. When set `FALSE` no plot is created, but the data set
 #'        used for plotting is returned. Can be set to `"base"` or `"tinyplot"` to
 #'        force using base graphics or tinyplot.
-#' @param dodge logical or single numeric value in `[0, 1.0]`. Used for plotting
-#'        stems for discrete cases, defaulting to `TRUE` (equivalent to `dodge = 0.5`).
-#'        `FALSE` suppresses the stems, numeric values allow to adjust the dodging.
+#' @param dodge logical or single numeric value in `[0, 1)`. Horizontally offsets the stems
+#'        of discrete distributions so they do not overlap. Dodging is only
+#'        applied when between two and `nmax` distributions are plotted. `TRUE`
+#'        (default) uses the default width of the engine, a numeric value sets
+#'        the width. `FALSE` turns of dodging and disables drawing of stems.
 #' @param theme `NULL` or tinyplot theme (tinyplot only).
-#' @param facet `NULL` or custom facetting argument (tinyplot only).
-#' @param facet.args `NULL` or list forwarded to tinyplot (tinyplot only).
-#' @param length.out positive integer, only used when plotting multiple continuous/mixed distributions.
-#'        Defines at how many support points along the x-axis are used, defaults to 201L.
+#' @param facet `NULL` or custom faceting argument (tinyplot only). For score and hessian
+#'        the default is to facet by parameter.
+#' @param facet.args `NULL` or list forwarded to tinyplot (tinyplot only). Defaults to
+#'        `list(free = TRUE)`; free scales are switched off if `ylim` is specified.
+#' @param length.out positive integer, number of support points along the x-axis used for
+#'        continuous and mixed distributions, defaults to 201L. Discrete distributions are
+#'        evaluated at all integers in the plotting range.
 #' @param class `NULL` (default) or one of `"data.frame"` or `"tibble"` (see Return section).
 #'        If `NULL` it is set to `"tibble"` if the tibble package is loaded, else `"data.frame"`.
-#' @param type `NULL` or custom type used for plotting. See `?plot` for options to be
-#'        used with base and `?tinyplot` when using tinyplot for plotting. Typically
-#'        not specified by the user.
-#' @param ... additional arguments forwarded to the internal plotting functions.
+#' @param type `NULL` or custom tinyplot type used for drawing (see `?tinyplot`). Typically
+#'        not specified by the user. Ignored by base graphics.
+#' @param ... additional arguments forwarded to the plotting engine. Options include
+#'        `nmax` (default `10L`), the number of distributions above which a continuous
+#'        color scale is used (see Details), as well as `lty`, `pch`, `cex`, and further
+#'        tinyplot arguments.
 #'
 #' @return Invisibly returns an object of class `distribution_plot` which is a
 #' data frame (or tibble data frame) with a series of additional attributes
@@ -66,14 +86,38 @@
 #'  - distribution: object of class `distribution`.
 #'  - x: support points along the x-axis the plots are based on.
 #'  - id: factor, a unique ID for each distribution.
-#'  - label: factor, label used for plotting the legend, not necessarily unique
+#'  - label: character, label used for plotting the legend, not necessarily unique
 #'    between different distributions in case the parameters are identical/equal.
 #'  - pdf, cdf, score, or hessian depending on argument `which`. In case
 #'    which is `"score"` or `"hessian"` an extra variable parameter is returned.
 #'
 #' @details
 #'
-#' * TODO: explain standard behavior.
+#' **Engines.** By default the plot is drawn with tinyplot if it is installed, otherwise
+#' with base graphics. Use `plot = "base"` or `plot = "tinyplot"` to choose explicitly.
+#' The tinyplot-only arguments (`theme`, `facet`, `facet.args`) are not supported by
+#' base graphics and produce a warning there.
+#'
+#' **Support points.** Continuous and mixed distributions are evaluated at `length.out`
+#' points within `xlim` or, if `NULL`, within the `plim` quantiles. Finite boundaries of
+#' the support are added so that discontinuities are drawn exactly.
+#'
+#' **Distribution types.** Continuous distributions are drawn as lines and discrete
+#' distributions as stems with points. For mixed distributions, points at the boundaries
+#' of the support (where the point masses are) are drawn as stems and the remaining part
+#' as a line.
+#'
+#' **Many distributions.** With more than `nmax` distributions (default 10), plotting
+#' switches to a continuous color scale indexed by the position of each distribution in
+#' `x` (index), instead of one legend entry per distribution. Dodging is then
+#' switched off.
+#'
+#' **Score and hessian.** One plot is drawn per parameter. With tinyplot these are facets;
+#' base graphics draws them one after another, so use `par(mfrow = ...)` to show them side
+#' by side.
+#'
+#' **Area under the curve.** See `auc` and `lower.tail`. `alpha` sets the transparency of
+#' the shaded area.
 #'
 #'
 #' @examples
@@ -93,18 +137,31 @@
 #' ## Set of five Normal distributions
 #' X <- Normal(1:5, 5:1 / 2.5)
 #'
+#' plot(X, which = "cdf", auc = c(2, 3), plot = "base")
+#'
 #' ## Note that 'theme', 'facet', and facet.args need tinyplot
-#' plot(X, theme = "clean2", facet = id ~ 1)
-#' plot(X, theme = "clean2", which = "cdf", facet = label ~ 1,
-#'      legend = FALSE, auc = c(2, 3))
-#' plot(X, theme = "clean2", which = "score")
-#' plot(X, theme = "clean2", which = "hessian",
-#'      facet.args = list(free = FALSE))
+#' if (requireNamespace("tinyplot", quietly = TRUE)) {
+#'   plot(X, theme = "clean2", facet = id ~ 1)
+#'   plot(X, theme = "clean2", which = "score")
+#'   plot(X, theme = "clean2", which = "hessian",
+#'        facet.args = list(free = FALSE))
+#'
+#'   ## Custom faceting
+#'   plot(X, theme = "clean2", which = "cdf", facet = label ~ 1,
+#'        legend = FALSE, auc = c(2, 3))
+#'   plot(X, theme = "clean2", which = "hessian",
+#'        facet = id ~ parameter, facet.args = list(free = FALSE))
+#' }
+#'
+#' ## Many distributions: continuous color scale instead of a legend
+#' plot(Normal(1:30), nmax = 10, plot = "base")
 #'
 #' ## Poisson distribution
 #' X <- Poisson(1:5)
 #' plot(X)
 #' plot(X, which = "hessian")
+#'
+#' @seealso [geom_auc()] for area under the curve plots with `ggplot2`.
 #'
 #' @export
 plot.distribution <- function(x, which = c("pdf", "cdf", "score", "hessian"),
@@ -162,9 +219,12 @@ plot.distribution <- function(x, which = c("pdf", "cdf", "score", "hessian"),
     ref <- plot_arg2namedlist(ref, list(col = "gray50", lwd = 1.5, lty = 1))
 
     ## Undocumented feature, evaluate user argument and extend if required
-    num_approx <- plot_arg2namedlist(list(...)$num_approx,
-            list(col = "gray50", pch = 1, cex = NULL, lwd = 2, lty = 3,
-                 deriv.method = if (requireNamespace("numDeriv", quietly = TRUE)) "grad" else "numDeriv"))
+    ## Disabled if type is not NULL
+    num_approx <- if (is.null(type)) {
+        plot_arg2namedlist(list(...)$num_approx,
+                list(col = "gray50", pch = 1, cex = NULL, lwd = 2, lty = 3,
+                     deriv.method = if (requireNamespace("numDeriv", quietly = TRUE)) "grad" else "numDeriv"))
+    } else { FALSE }
 
     ## If plot is not FALSE, automatically detect which 'engine' to use
     ## if plot equals FALSE, or ensure 'tinyplot' is installed if plot = "tinyplot"
@@ -261,12 +321,10 @@ plot.distribution <- function(x, which = c("pdf", "cdf", "score", "hessian"),
     legend <- if (isTRUE(legend)) list(x = lpos) else legend
 
     ## (3) Legend labeller
-    labidx   <- which(!duplicated(data$id))
     labtitle <- paste(names(as.list(x)), collapse = ", ") # default title
-    labeller <- setNames(data$label[labidx], data$id[labidx])
 
     ## (4) Extending the named list. Ensure we have x=, title=, and labeller=
-    legend   <- plot_arg2namedlist(legend, list(x = lpos, labeller = labeller, title = labtitle))
+    legend   <- plot_arg2namedlist(legend, list(x = lpos, title = labtitle, labeller = NULL))
 
     ## Setting up shared/common plotting arguments
     args <- list(xlim    = xlim,    ylim       = ylim,
@@ -400,7 +458,7 @@ plot_distribution_tinyplot <- function(data,
                                        ref        = FALSE, # expected to be FALSE list(col=, lwd=, lty=)
                                        num_approx = FALSE, # expected to be FALSE or list(col=, pch=, cex=, lwd=, lty=, deriv.method=)
                                        legend     = FALSE, # expected to be FALSE or a list(x=, labeller=, title=, ...)
-                                       formula = NULL, nmax = 10L, auc = NULL, alpha = 0.2,
+                                       nmax = 10L, auc = NULL, alpha = 0.2,
                                        facet = NULL, facet.args = NULL, theme = NULL, ...) {
 
     ## Extracting attributes for handling the plot
@@ -410,51 +468,41 @@ plot_distribution_tinyplot <- function(data,
     params    <- attr(data, "params") # Parameter names
     dist_type <- attr(data, "dist_type")
 
-    ## Legend labeller
-    lab_map <- which(!duplicated(data$id))
-    lab_map <- setNames(data$label[lab_map], data$id[lab_map])
+    ## Setting up default formula (can't be changed by the user)
+    if (nd == 1L) {
+        f <- paste(which, "~ x")
+    } else if (nd > nmax && dist_type == "continuous") {
+        f <- paste(which, "~ x | as.numeric(id)")
+        legend$title <- "index"
+        legend$labeller <- NULL
+    } else if (nd > nmax && dist_type == "discrete") {
+        f <- paste(which, "~ x | as.numeric(id)")
+        legend$title <- "index"
+        legend$labeller <- NULL
+        dodge <- FALSE
+    } else {
+        f <- paste(which, "~ x | id")
+    }
+    formula <- as.formula(f)
 
-    ## Setting up legend
-    if (isTRUE(legend)) list(x = "right!") ## default legend position
-    if (is.list(legend)) {
-        if (!"x" %in% names(legend) || is.null(legend$x)) legend$x <- "right!"
-        legend$labeller <- lab_map
-    }
-
-    ## Setting up formula and faceting if required
-    if (is.null(formula)) {
-        if (nd == 1L) {
-            f <- paste(which, "~ x")
-        } else if (nd > nmax && dist_type == "continuous") {
-            f <- paste(which, "~ x | as.numeric(id)")
-            legend$title <- "index"
-            legend$labeller <- NULL
-        } else if (nd > nmax && is.numeric(dodge) && dist_type == "discrete") {
-            f <- paste(which, "~ x | as.numeric(id)")
-            legend$title <- "index"
-            legend$labeller <- NULL
-            dodge <- FALSE
-        } else {
-            f <- paste(which, "~ x | id")
-        }
-        formula <- as.formula(f)
-    }
-    if (is.null(facet) && "parameter" %in% names(data)) {
-        facet <- as.formula("~ parameter")
-    }
+    ## Default faceting for score/hessian
+    if (is.null(facet) && "parameter" %in% names(data)) facet <- as.formula("~ parameter")
 
     ## Setting up facet arguments and legend if required
     if (is.null(facet.args)) facet.args <- list(free = TRUE)
-    facet.args <- plot_arg2namedlist(facet.args, list(free = TRUE))
+    facet.args <- plot_arg2namedlist(facet.args, list(free = TRUE, labeller = NULL))
     if (facet.args$free && !is.null(ylim)) facet.args$free <- FALSE
 
+    ## Setting up labeller
+    labeller <- get_plot_labeller(data)
+    if (is.list(legend) && is.null(legend$labeller)) legend$labeller <- labeller[[1]]
 
     ## Setting up dodging (only if continuous AND number of distributions is > 1),
     ## height of reference lines if requested, as well as the default tinyplot plot type.
     ## TODO: That dodging does not work as expected ... this is a quick approach/idea
     dodge <- if (!isTRUE(dodge)) dodge else 0.1
 
-    if (identical(facet, "by")) {
+    if (!isFALSE(dodge) && identical(facet, "by")) {
         dodge <- 0
     } else if (!isFALSE(dodge)) {
         dodge <- if (dist_type == "continuous" || nd == 1) 0 else dodge
@@ -524,8 +572,25 @@ plot_distribution_base <- function(data,
     params    <- attr(data, "params") # Parameter names
     dist_type <- attr(data, "dist_type")
 
-    if (is.null(col)) col <- hcl.colors(nlevels(data$id), "ag_Sunset")
+    ## Same fallback as the tinyplot engine: with more than 'nmax' distributions
+    ## we use a continuous colour scale (index) and a colour bar instead of a
+    ## legend with one entry per distribution.
+    colormap <- if (nd > 1L && nd > nmax) TRUE else FALSE
+    colormap <- colormap && is.list(legend) && is.null(col)
 
+    ## Widen the right margin to make room for the colour bar. Restored on exit.
+    if (colormap) {
+        op <- par(mar = par("mar") + c(0, 0, 0, 1.5))
+        on.exit(par(op))
+    }
+
+    ## For base plot (where we do not allow for custom faceting)
+    ## we can use the default labeller
+    if (is.list(legend) && is.null(legend$labeller)) legend$labeller <- get_plot_labeller(data)[[1L]]
+
+    ## Default palette/default colors
+    palette <- if (colormap || (nd > 1L && nd > nmax)) "viridis" else if (is.null(col)) "ag_Sunset" else NULL
+    if (is.null(col)) col <- hcl.colors(nlevels(data$id), palette)
 
     ## Calculate offset for dodging
     dodge <- if (isTRUE(dodge)) 0.25 else dodge
@@ -572,7 +637,7 @@ plot_distribution_base <- function(data,
 
             if (length(idx_disc) > 0L) {
                 ax <- c(type_distribution_subset_args(args, idx_disc),
-                        list(auc = auc, bgcol = bgcol))
+                        list(auc = auc, bgcol = bgcol, dodge = dodge))
                 ax$ix <- ax$ix + offset[i]
                 do.call(type_distribution_draw_discrete, ax)
             }
@@ -603,16 +668,26 @@ plot_distribution_base <- function(data,
     if (which %in% c("pdf", "cdf")) {
         ## pdf/cdf: one single plot
         plotfun(data, ylab = ylab, xlim = xlim, ylim = ylim)
+        plot_legend_base(nd, legend, colormap, palette, col, lty, lwd)
     } else {
         ## score/hessian
         for (tmp in split(data, data$parameter)) {
             ylab <- sprintf("%s (%s)", which, tmp$parameter[1])
             plotfun(tmp, ylab = ylab, xlim = xlim, ylim = ylim)
+            plot_legend_base(nd, legend, colormap, palette, col, lty, lwd)
         }
     }
+}
 
-    ## Adding legend
-    if (is.list(legend)) {
+
+## Helper function for drawing the legend when using base plot engine.
+## Uses plot_colorbar_base if the color map is continuous, else
+## legend() if needed.
+plot_legend_base <- function(nd, legend, colormap, palette, col, lty, lwd) {
+    ## If 'palette' is string we draw a colormap. Else standard legend is plotted.
+    if (colormap) {
+        plot_colorbar_base(nd, palette)
+    } else if (is.list(legend)) {
         legend$x <- gsub("!$", "", legend$x) # Removing trailing ! if specified
         # Renaming arguments
         names(legend)[names(legend) == "labeller"] <- "legend"
@@ -620,6 +695,37 @@ plot_distribution_base <- function(data,
         legend <- c(legend, args[!names(args) %in% names(legend)])
         do.call(graphics::legend, legend)
     }
+    invisible(NULL)
+}
+
+## Colour bar for the continuous colour scale (index 1, ..., nd), drawn in the
+## right margin of the current plot. Base graphics has no colour bar legend.
+## Colours follow the palette used in plot_distribution_base(): low index at
+## the bottom, high index at the top.
+#' @importFrom grDevices as.raster
+#' @importFrom graphics par axis rasterImage text grconvertX grconvertY
+plot_colorbar_base <- function(nd, palette, title = "index") {
+    usr <- par("usr")
+    ## Bar position in device coordinates (inside the widened right margin)
+    xr  <- grconvertX(usr[2L], from = "user", to = "ndc")
+    x0  <- grconvertX(xr + 0.01, from = "ndc", to = "user")
+    x1  <- grconvertX(xr + 0.03, from = "ndc", to = "user")
+    pal <- hcl.colors(nd, palette)
+
+    rasterImage(as.raster(matrix(rev(pal), ncol = 1L)),
+                xleft = x0, ybottom = usr[3L], xright = x1, ytop = usr[4L], xpd = NA)
+
+    ## Tick labels at pretty values in [1, nd]
+    at  <- pretty(seq_len(nd))
+    at  <- at[at >= 1 & at <= nd]
+    yat <- usr[3L] + (at - 1) / (nd - 1) * (usr[4L] - usr[3L])
+    xlb <- grconvertX(xr + 0.025, from = "ndc", to = "user")
+    text(xlb, yat, labels = format(at), pos = 4, xpd = NA, cex = 0.8)
+
+    ## Title above the bar
+    yt <- grconvertY(grconvertY(usr[4L], from = "user", to = "ndc") + 0.03, from = "ndc", to = "user")
+    text((x0 + x1) / 2, yt, labels = title, xpd = NA, cex = 0.9)
+    invisible(NULL)
 }
 
 
@@ -735,6 +841,13 @@ tinyplot_feature_warning <- function(x) {
     return(names(default))
 }
 
+## Setting up the labeller. If `facet` is 
+get_plot_labeller <- function(x, formula = NULL, facet = NULL) {
+    ## If facet is NULL (used for base plotting) we return
+    ## a list of length 1 containing the default labeller.
+    labidx   <- which(!duplicated(x$id))
+    return(list(id = setNames(x$label[labidx], x$id[labidx])))
+}
 
 find_xlim <- function(x, p = c(0.001, 0.999)) {
   ## quantile for "average probability"
@@ -748,8 +861,9 @@ find_xlim <- function(x, p = c(0.001, 0.999)) {
   if (any(is_discrete(x))) xlim <- c(floor(xlim[1L]), ceiling(xlim[2L]))
 
   ## adjust to range
-  xrg <- range(support(x))
+  xrg  <- range(support(x, drop = FALSE))
   xlim <- c(max(xrg[1L], xlim[1L]), min(xrg[2L], xlim[2L]))
 
   return(xlim)
 }
+

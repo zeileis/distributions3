@@ -36,23 +36,28 @@
 
 \item{which}{one of \code{"pdf"} (default), \code{"cdf"}, \code{"score"} or \code{"hessian"}.}
 
-\item{xlim, ylim}{y-axis and x-axis limits, both defaulting to \code{NULL}. By default
-both are chosen automatically. Defines the limits for
-the support points along x (see also \code{plim}).}
+\item{xlim, ylim}{numeric vectors of length two with the limits of the x-axis and
+the y-axis. Both default to \code{NULL} and are chosen automatically. \code{xlim} also
+defines the range of support points at which the distributions are evaluated
+(see \code{plim}).}
 
 \item{plim}{numeric vector of probabilities of length two, defaulting to
-\verb{[0.001, 0.999]} used to calculate support points along the x- axis.
+\verb{[0.001, 0.999]}, used to calculate the support points along the x-axis.
 Overwritten by \code{xlim} if specified.}
 
-\item{xlab}{a title for the x axis. If \code{NULL} (default) no axis title is drawn.}
+\item{xlab}{a title for the x-axis. If \code{NULL} (default) no axis title is drawn.}
 
-\item{ylab}{a title for the y axis. A default title is drawn if set \code{NULL} (default).}
+\item{ylab}{a title for the y-axis. If \code{NULL} (default) a title is drawn based on
+\code{which}. For score and hessian the parameter name is added, e.g., \code{"score (mu)"}.}
 
-\item{main}{\code{NULL} or character, overall title for the plot.}
+\item{main}{\code{NULL} or character, overall title for the plot. If \code{NULL} (default) the
+distribution(s) are used as title.}
 
 \item{lwd}{numeric, default line width.}
 
-\item{col}{\code{NULL} or a set of colors used for plotting.}
+\item{col}{\code{NULL} or a vector of colors used for the distributions, recycled if needed.
+If \code{NULL} (default), a qualitative palette is used. With more than \code{nmax}
+distributions a continuous color scale is used instead (see Details).}
 
 \item{legend}{logical, single character, or list. Allows for the following options:
 \itemize{
@@ -66,6 +71,9 @@ help page for more information).
 \item A named list controlling position and title, where \code{x} defines the positioning,
 \code{title} overwrites the default title. E.g., \code{list(x = "bottom", title = "distribution")}
 or \code{list(x = "left", title = NA)} to suppress the legend title.
+With more than \code{nmax} distributions and \code{col = NULL}, the legend is replaced by a
+continuous color scale titled \code{"index"} (a color bar drawn in the right margin for
+base graphics). \code{FALSE} disables the legend and the color bar.
 }}
 
 \item{ref}{logical or list. Should horizontal reference lines be drawn? The following options are available:
@@ -77,12 +85,13 @@ for the reference lines. Extra elements will be ignored, unspecified elements se
 }}
 
 \item{auc}{\code{NULL} or numeric. Used to colorize sections (i.e., 'area under
-the curve'). A single numeric defines the upper limit, a vector of length
-two specify the lower and upper limit for the area to be drawn. For
-continuous distributions this is only used when the pdf or cdf is plotted.}
+the curve'). A single numeric defines the limit of the area (see \code{lower.tail}),
+a vector of length two specifies the lower and upper limit of the area. For
+continuous distributions this is only used when the pdf or cdf is plotted. For
+discrete distributions, stems outside the area are drawn in gray.}
 
-\item{lower.tail}{logical, defaults to \code{TRUE}. Used only if \code{auc} is numeric of length 1 to
-color the upper tail.}
+\item{lower.tail}{logical, defaults to \code{TRUE}. Used only if \code{auc} is numeric of length 1:
+\code{TRUE} colors the lower tail \verb{(-Inf, auc]}, \code{FALSE} colors the upper tail \verb{[auc, Inf)}.}
 
 \item{alpha}{numeric value in \verb{[0, 1]} used when coloring area under the curve (see \code{auc}).}
 
@@ -91,27 +100,34 @@ or R base graphics. When set \code{FALSE} no plot is created, but the data set
 used for plotting is returned. Can be set to \code{"base"} or \code{"tinyplot"} to
 force using base graphics or tinyplot.}
 
-\item{dodge}{logical or single numeric value in \verb{[0, 1.0]}. Used for plotting
-stems for discrete cases, defaulting to \code{TRUE} (equivalent to \code{dodge = 0.5}).
-\code{FALSE} suppresses the stems, numeric values allow to adjust the dodging.}
+\item{dodge}{logical or single numeric value in \verb{[0, 1)}. Horizontally offsets the stems
+of discrete distributions so they do not overlap. Dodging is only
+applied when between two and \code{nmax} distributions are plotted. \code{TRUE}
+(default) uses the default width of the engine, a numeric value sets
+the width. \code{FALSE} turns of dodging and disables drawing of stems.}
 
 \item{theme}{\code{NULL} or tinyplot theme (tinyplot only).}
 
-\item{facet}{\code{NULL} or custom facetting argument (tinyplot only).}
+\item{facet}{\code{NULL} or custom faceting argument (tinyplot only). For score and hessian
+the default is to facet by parameter.}
 
-\item{facet.args}{\code{NULL} or list forwarded to tinyplot (tinyplot only).}
+\item{facet.args}{\code{NULL} or list forwarded to tinyplot (tinyplot only). Defaults to
+\code{list(free = TRUE)}; free scales are switched off if \code{ylim} is specified.}
 
-\item{length.out}{positive integer, only used when plotting multiple continuous/mixed distributions.
-Defines at how many support points along the x-axis are used, defaults to 201L.}
+\item{length.out}{positive integer, number of support points along the x-axis used for
+continuous and mixed distributions, defaults to 201L. Discrete distributions are
+evaluated at all integers in the plotting range.}
 
 \item{class}{\code{NULL} (default) or one of \code{"data.frame"} or \code{"tibble"} (see Return section).
 If \code{NULL} it is set to \code{"tibble"} if the tibble package is loaded, else \code{"data.frame"}.}
 
-\item{type}{\code{NULL} or custom type used for plotting. See \code{?plot} for options to be
-used with base and \code{?tinyplot} when using tinyplot for plotting. Typically
-not specified by the user.}
+\item{type}{\code{NULL} or custom tinyplot type used for drawing (see \code{?tinyplot}). Typically
+not specified by the user. Ignored by base graphics.}
 
-\item{...}{additional arguments forwarded to the internal plotting functions.}
+\item{...}{additional arguments forwarded to the plotting engine. Options include
+\code{nmax} (default \code{10L}), the number of distributions above which a continuous
+color scale is used (see Details), as well as \code{lty}, \code{pch}, \code{cex}, and further
+tinyplot arguments.}
 }
 \value{
 Invisibly returns an object of class \code{distribution_plot} which is a
@@ -123,19 +139,44 @@ returned includes the following variables:
 \item distribution: object of class \code{distribution}.
 \item x: support points along the x-axis the plots are based on.
 \item id: factor, a unique ID for each distribution.
-\item label: factor, label used for plotting the legend, not necessarily unique
+\item label: character, label used for plotting the legend, not necessarily unique
 between different distributions in case the parameters are identical/equal.
 \item pdf, cdf, score, or hessian depending on argument \code{which}. In case
 which is \code{"score"} or \code{"hessian"} an extra variable parameter is returned.
 }
 }
 \description{
-Plot Method for Distribution Objects
+Plots the probability density function (pdf), cumulative distribution function
+(cdf), score, or hessian of one or more distributions. Continuous, discrete, and
+mixed distributions are supported. Plotting uses tinyplot if installed, otherwise
+base graphics.
 }
 \details{
-\itemize{
-\item TODO: explain standard behavior.
-}
+\strong{Engines.} By default the plot is drawn with tinyplot if it is installed, otherwise
+with base graphics. Use \code{plot = "base"} or \code{plot = "tinyplot"} to choose explicitly.
+The tinyplot-only arguments (\code{theme}, \code{facet}, \code{facet.args}) are not supported by
+base graphics and produce a warning there.
+
+\strong{Support points.} Continuous and mixed distributions are evaluated at \code{length.out}
+points within \code{xlim} or, if \code{NULL}, within the \code{plim} quantiles. Finite boundaries of
+the support are added so that discontinuities are drawn exactly.
+
+\strong{Distribution types.} Continuous distributions are drawn as lines and discrete
+distributions as stems with points. For mixed distributions, points at the boundaries
+of the support (where the point masses are) are drawn as stems and the remaining part
+as a line.
+
+\strong{Many distributions.} With more than \code{nmax} distributions (default 10), plotting
+switches to a continuous color scale indexed by the position of each distribution in
+\code{x} (index), instead of one legend entry per distribution. Dodging is then
+switched off.
+
+\strong{Score and hessian.} One plot is drawn per parameter. With tinyplot these are facets;
+base graphics draws them one after another, so use \code{par(mfrow = ...)} to show them side
+by side.
+
+\strong{Area under the curve.} See \code{auc} and \code{lower.tail}. \code{alpha} sets the transparency of
+the shaded area.
 }
 \examples{
 ## Single Normal distribution
@@ -154,17 +195,31 @@ print(d)
 ## Set of five Normal distributions
 X <- Normal(1:5, 5:1 / 2.5)
 
+plot(X, which = "cdf", auc = c(2, 3), plot = "base")
+
 ## Note that 'theme', 'facet', and facet.args need tinyplot
-plot(X, theme = "clean2", facet = id ~ 1)
-plot(X, theme = "clean2", which = "cdf", facet = label ~ 1,
-     legend = FALSE, auc = c(2, 3))
-plot(X, theme = "clean2", which = "score")
-plot(X, theme = "clean2", which = "hessian",
-     facet.args = list(free = FALSE))
+if (requireNamespace("tinyplot", quietly = TRUE)) {
+  plot(X, theme = "clean2", facet = id ~ 1)
+  plot(X, theme = "clean2", which = "score")
+  plot(X, theme = "clean2", which = "hessian",
+       facet.args = list(free = FALSE))
+
+  ## Custom faceting
+  plot(X, theme = "clean2", which = "cdf", facet = label ~ 1,
+       legend = FALSE, auc = c(2, 3))
+  plot(X, theme = "clean2", which = "hessian",
+       facet = id ~ parameter, facet.args = list(free = FALSE))
+}
+
+## Many distributions: continuous color scale instead of a legend
+plot(Normal(1:30), nmax = 10, plot = "base")
 
 ## Poisson distribution
 X <- Poisson(1:5)
 plot(X)
 plot(X, which = "hessian")
 
+}
+\seealso{
+\code{\link[=geom_auc]{geom_auc()}} for area under the curve plots with \code{ggplot2}.
 }
