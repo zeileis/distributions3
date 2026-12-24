@@ -62,7 +62,7 @@
 #'        the width. `FALSE` turns of dodging and disables drawing of stems.
 #' @param theme `NULL` or tinyplot theme (tinyplot only).
 #' @param facet `NULL` or custom faceting argument (tinyplot only). For score and hessian
-#'        the default is to facet by parameter.
+#'        the default is to facet by parameter. See 'Details' for more information.
 #' @param facet.args `NULL` or list forwarded to tinyplot (tinyplot only). Defaults to
 #'        `list(free = TRUE)`; free scales are switched off if `ylim` is specified.
 #' @param length.out positive integer, number of support points along the x-axis used for
@@ -119,6 +119,34 @@
 #' **Area under the curve.** See `auc` and `lower.tail`. `alpha` sets the transparency of
 #' the shaded area.
 #'
+#' **Facet.** When using the tinyplot engine, no faceting is used by default
+#' except when score or hessian is plotted. In this case, `facet = ~ parameter`
+#' is used. User-specified faceting is allowed, but not all is standard behaviour,
+#' as explained below. For more details about the variables see also the 'Return' section.
+#'
+#' - Facet by id: Each distribution is given a unique `id`. This is the
+#'   main variable used for faceting. However, the plots will not show the
+#'   id, but the corresponding `label`. This is necessary in case two
+#'   distributions are identical or nearly equal, resulting in identical labels.
+#'
+#'   Classical use cases for pdf/cdf:
+#'   - `plot(Normal(1:3, 3:1), plot = "tinyplot", facet = ~ id)`
+#'   - `plot(Normal(1:3, 3:1), plot = "tinyplot", facet = 1 ~ id)`
+#'   - `plot(Normal(1:3, 3:1), plot = "tinyplot", facet = id ~ 1)`
+#'
+#'   To visualize if/which distributions are identical/nearly equal:
+#'   - `plot(Normal(c(1, 1:3), c(3, 3:1)), plot = "tinyplot", facet = label ~ id)`
+#'   - `plot(Normal(c(1, 1:3), c(3, 3:1)), plot = "tinyplot", facet = id ~ label)`
+#'
+#' - Facet by parameter: When plotting score or hessian, `facet = ~ parameter`
+#'   is used by default. For custom faceting, it is highly recommended to include
+#'   it as well to get useful results. Using `1 ~ parameter` or `parameter ~ 1`
+#'   allows to get single-column/single-row faceting.
+#'
+#'   - `plot(Normal(1:3, 3:1), plot = "tinyplot", which = "score", facet = 1 ~ parameter)`
+#'   - `plot(Normal(1:3, 3:1), plot = "tinyplot", which = "score", facet = parameter ~ 1)`
+#'   - `plot(Normal(1:3, 3:1), plot = "tinyplot", which = "score", facet = id ~ parameter)`
+#'   - `plot(Normal(1:3, 3:1), plot = "tinyplot", which = "hessian", facet = parameter ~ id)`
 #'
 #' @examples
 #' ## Single Normal distribution
@@ -468,17 +496,21 @@ plot_distribution_tinyplot <- function(data,
     params    <- attr(data, "params") # Parameter names
     dist_type <- attr(data, "dist_type")
 
+    ## Setting up labeller
+    labeller <- get_plot_labeller(data)
+    if (is.list(legend) && is.null(legend$labeller)) legend$labeller <- labeller[[1]]
+
     ## Setting up default formula (can't be changed by the user)
     if (nd == 1L) {
         f <- paste(which, "~ x")
     } else if (nd > nmax && dist_type == "continuous") {
         f <- paste(which, "~ x | as.numeric(id)")
         legend$title <- "index"
-        legend$labeller <- NULL
+        legend$labeller <- labeller <- NULL   # Remove labeller
     } else if (nd > nmax && dist_type == "discrete") {
         f <- paste(which, "~ x | as.numeric(id)")
         legend$title <- "index"
-        legend$labeller <- NULL
+        legend$labeller <- labeller <- NULL   # Remove labeller
         dodge <- FALSE
     } else {
         f <- paste(which, "~ x | id")
@@ -490,12 +522,15 @@ plot_distribution_tinyplot <- function(data,
 
     ## Setting up facet arguments and legend if required
     if (is.null(facet.args)) facet.args <- list(free = TRUE)
-    facet.args <- plot_arg2namedlist(facet.args, list(free = TRUE, labeller = NULL))
+    facet.args <- plot_arg2namedlist(facet.args, list(free = TRUE))
     if (facet.args$free && !is.null(ylim)) facet.args$free <- FALSE
 
-    ## Setting up labeller
-    labeller <- get_plot_labeller(data)
-    if (is.list(legend) && is.null(legend$labeller)) legend$labeller <- labeller[[1]]
+    ## If `facet` formula is one of the ones below, we set our formatter
+    ## to use the 'labels' instead of the id.
+    if (is.null(facet.args$labeller)) {
+        pattern <- sprintf("^(%s)$", paste("1 ~ id", "id ~ 1", "~id", sep = "|"))
+        facet.args$labeller <- if (grepl(pattern, format(facet))) labeller else NULL
+    }
 
     ## Setting up dodging (only if continuous AND number of distributions is > 1),
     ## height of reference lines if requested, as well as the default tinyplot plot type.

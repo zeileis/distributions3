@@ -109,7 +109,7 @@ the width. \code{FALSE} turns of dodging and disables drawing of stems.}
 \item{theme}{\code{NULL} or tinyplot theme (tinyplot only).}
 
 \item{facet}{\code{NULL} or custom faceting argument (tinyplot only). For score and hessian
-the default is to facet by parameter.}
+the default is to facet by parameter. See 'Details' for more information.}
 
 \item{facet.args}{\code{NULL} or list forwarded to tinyplot (tinyplot only). Defaults to
 \code{list(free = TRUE)}; free scales are switched off if \code{ylim} is specified.}
@@ -177,6 +177,40 @@ by side.
 
 \strong{Area under the curve.} See \code{auc} and \code{lower.tail}. \code{alpha} sets the transparency of
 the shaded area.
+
+\strong{Facet.} When using the tinyplot engine, no faceting is used by default
+except when score or hessian is plotted. In this case, \code{facet = ~ parameter}
+is used. User-specified faceting is allowed, but not all is standard behaviour,
+as explained below. For more details about the variables see also the 'Return' section.
+\itemize{
+\item Facet by id: Each distribution is given a unique \code{id}. This is the
+main variable used for faceting. However, the plots will not show the
+id, but the corresponding \code{label}. This is necessary in case two
+distributions are identical or nearly equal, resulting in identical labels.
+
+Classical use cases for pdf/cdf:
+\itemize{
+\item \code{plot(Normal(1:3, 3:1), plot = "tinyplot", facet = ~ id)}
+\item \code{plot(Normal(1:3, 3:1), plot = "tinyplot", facet = 1 ~ id)}
+\item \code{plot(Normal(1:3, 3:1), plot = "tinyplot", facet = id ~ 1)}
+}
+
+To visualize if/which distributions are identical/nearly equal:
+\itemize{
+\item \code{plot(Normal(c(1, 1:3), c(3, 3:1)), plot = "tinyplot", facet = label ~ id)}
+\item \code{plot(Normal(c(1, 1:3), c(3, 3:1)), plot = "tinyplot", facet = id ~ label)}
+}
+\item Facet by parameter: When plotting score or hessian, \code{facet = ~ parameter}
+is used by default. For custom faceting, it is highly recommended to include
+it as well to get useful results. Using \code{1 ~ parameter} or \code{parameter ~ 1}
+allows to get single-column/single-row faceting.
+\itemize{
+\item \code{plot(Normal(1:3, 3:1), plot = "tinyplot", which = "score", facet = 1 ~ parameter)}
+\item \code{plot(Normal(1:3, 3:1), plot = "tinyplot", which = "score", facet = parameter ~ 1)}
+\item \code{plot(Normal(1:3, 3:1), plot = "tinyplot", which = "score", facet = id ~ parameter)}
+\item \code{plot(Normal(1:3, 3:1), plot = "tinyplot", which = "hessian", facet = parameter ~ id)}
+}
+}
 }
 \examples{
 ## Single Normal distribution
