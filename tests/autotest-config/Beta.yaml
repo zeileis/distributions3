@@ -20,3 +20,12 @@ distributiontype:
   discrete: false
   continuous: true
 
+tests:
+  exclude:
+    ## The autotests evaluate at x = 1, the upper end point of the support:
+    ## the analytic beta-score is -Inf there (log(1 - x)), while the numeric
+    ## fallbacks (finite differences of log_pdf) return NaN. The analytic
+    ## score/observed hessian are compared to the numeric ones at interior
+    ## x in the hand-written tests (test-Beta.R).
+    - score_compare2numeric
+    - hessian_observed_compare2numeric 

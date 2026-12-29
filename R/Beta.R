@@ -241,3 +241,117 @@ crps.Beta <- function(y, x, drop = TRUE, elementwise = NULL, ...) {
   apply_dpqr(d = y, FUN = FUN, at = x, type = "crps", drop = drop, elementwise = elementwise)
 }
 
+
+# ---------------------------------------------------------------------------
+# Beta: methods for score/hessian
+# ---------------------------------------------------------------------------
+
+# log f(x) = (alpha - 1) log(x) + (beta - 1) log(1 - x) - log B(alpha, beta)
+#
+# score:   d/d alpha = log(x)     - digamma(alpha) + digamma(alpha + beta)
+#          d/d beta  = log(1 - x) - digamma(beta)  + digamma(alpha + beta)
+# hessian: alpha       = trigamma(alpha + beta) - trigamma(alpha)
+#          beta        = trigamma(alpha + beta) - trigamma(beta)
+#          alpha:beta  = trigamma(alpha + beta)
+#
+# The Hessian does not depend on x, hence the observed and the expected
+# Hessian are identical (for x in the support).
+
+#' @rdname score-hessian
+#' @name score-hessian
+#' @usage NULL
+#' @exportS3Method
+score.Beta <- function(d, x, which = NULL, drop = TRUE, ...) {
+  ## Calculating scores via the deriv2 method
+  deriv2(d, x, which, order = 1L, drop = drop, ...)
+}
+
+#' @rdname score-hessian
+#' @name score-hessian
+#' @usage NULL
+#' @exportS3Method
+hessian.Beta <- function(d, x, which = NULL, drop = TRUE, expected = FALSE, ...) {
+  stopifnot("argument 'expected' must be TRUE or FALSE" = isTRUE(expected) || isFALSE(expected))
+  if (expected && (missing(x) || is.null(x))) x <- 0 # dummy
+
+  ## Calculating Hessian via the deriv2 method
+  deriv2(d, x, which = which, order = 2L, drop = drop, expected = expected, ...)
+}
+
+#' @exportS3Method
+deriv2.Beta <- function(d, x, which = NULL, order = 1:2, drop = TRUE, expected = FALSE, cores = 1L, ...) {
+  ## If order == 2 and expected == TRUE we allow x to be NULL or missing
+  order <- unique(as.integer(order))
+  if (identical(order, 2L) && isTRUE(expected) && (missing(x) || is.null(x))) x <- 0 # dummy
+
+  n        <- max_length(d, x)
+  expected <- as.logical(expected)[1L]
+
+  stopifnot(
+    "argument 'order' must evaluate to 1, 2, or 1:2" = length(order) > 0 && all(order %in% 1:2),
+    "argument 'expected' must be TRUE or FALSE"      = isTRUE(expected) || isFALSE(expected)
+  )
+
+  ## Which derivatives to calculate, and the named lists to be filled
+  deriv2 <- prep_deriv2_object(d = d, n = n, which = which, order = order)
+
+  ## Recycle to length n; NaN for degenerate parameters (and NA stays NA),
+  ## computed on the valid subset only to avoid warnings from digamma/trigamma
+  x            <- rep_len(as.double(x), n)
+  na           <- is.na(d$alpha) | is.na(d$beta)
+  ok           <- !na & d$alpha > 0 & d$beta > 0 & is.finite(d$alpha) & is.finite(d$beta)
+  ab           <- d$alpha + d$beta
+
+  ## Replacing invalid parameters with missing values
+  d$alpha[!ok] <- d$beta[!ok] <- ab[!ok] <- NaN
+  d$alpha[na]  <- d$beta[na]  <- ab[na]  <- NA_real_
+
+  fn <- function(FUN, z) { rval <- z; rval[ok] <- FUN(z[ok]); rval }
+
+  ## Calculating scores if requested
+  if (!is.null(deriv2$score)) {
+    dg_ab <- fn(digamma, ab)
+    ## 0 outside the support, x = NA stays NA
+    out <- !is.na(x) & (x < 0 | x > 1)
+    if (!is.null(deriv2$score$alpha)) {
+      deriv2$score$alpha           <- log(pmax(x, 0)) - fn(digamma, d$alpha) + dg_ab
+      deriv2$score$alpha[out & ok] <- 0
+    }
+    if (!is.null(deriv2$score$beta)) {
+      deriv2$score$beta           <- log1p(-pmin(x, 1)) - fn(digamma, d$beta) + dg_ab
+      deriv2$score$beta[out & ok] <- 0
+    }
+  }
+
+  ## Calculating Hessian if requested (observed = expected inside the support)
+  if (!is.null(deriv2$hessian)) {
+    trigamma_ab <- fn(trigamma, ab)
+    if (!expected) {
+      ## Observed: NA for x = NA, 0 outside the support
+      trigamma_ab <- trigamma_ab + 0 * x
+      zero  <- !is.na(x) & (x < 0 | x > 1) & ok
+    } else {
+      zero  <- rep_len(FALSE, n)
+    }
+    if (!is.null(deriv2$hessian$alpha)) {
+      deriv2$hessian$alpha       <- trigamma_ab - fn(trigamma, d$alpha)
+      deriv2$hessian$alpha[zero] <- 0
+    }
+    if (!is.null(deriv2$hessian$beta)) {
+      deriv2$hessian$beta       <- trigamma_ab - fn(trigamma, d$beta)
+      deriv2$hessian$beta[zero] <- 0
+    }
+    if (!is.null(deriv2$hessian[["alpha:beta"]])) {
+      deriv2$hessian[["alpha:beta"]]       <- trigamma_ab
+      deriv2$hessian[["alpha:beta"]][zero] <- 0
+    }
+  }
+
+  ## return score or hessian or list of both
+  rval <- list()
+  rval$score   <- prep_deriv2_return(deriv2$score,   deriv2$which$score,   drop = drop, distribution_names = names(d))
+  rval$hessian <- prep_deriv2_return(deriv2$hessian, deriv2$which$hessian, drop = drop, distribution_names = names(d))
+
+  if (length(rval) == 1L) rval <- rval[[1L]]
+  return(rval)
+}
