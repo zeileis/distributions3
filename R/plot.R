@@ -7,7 +7,7 @@
 #' base graphics.
 #'
 #' @param x object of class `distribution`.
-#' @param which one of `"pdf"` (default), `"cdf"`, `"score"` or `"hessian"`.
+#' @param which one of `"pdf"` (default), `"cdf"`, `"score"`, `"hessian"`, or `"moments"`.
 #' @param xlim,ylim numeric vectors of length two with the limits of the x-axis and
 #'        the y-axis. Both default to `NULL` and are chosen automatically. `xlim` also
 #'        defines the range of support points at which the distributions are evaluated
@@ -83,6 +83,8 @@
 #' Can be useful to fine-tune the plot or create a custom plot. The object
 #' returned includes the following variables:
 #'
+#' **For cdf, pdf, score and hessian**
+#'
 #'  - distribution: object of class `distribution`.
 #'  - x: support points along the x-axis the plots are based on.
 #'  - id: factor, a unique ID for each distribution.
@@ -90,6 +92,15 @@
 #'    between different distributions in case the parameters are identical/equal.
 #'  - pdf, cdf, score, or hessian depending on argument `which`. In case
 #'    which is `"score"` or `"hessian"` an extra variable parameter is returned.
+#'
+#' **For moments**
+#'
+#'  - distribution: object of class `distribution`.
+#'  - moment/type: numeric value and 'type' of moment (mean, variance, ...).
+#'  - x/parameter: value and type of the distribution for which the moment is calculated.
+#'  - id: factor, a unique ID for each distribution.
+#'  - label: character, label used for plotting the legend, not necessarily unique
+#'    between different distributions in case the parameters are identical/equal.
 #'
 #' @details
 #'
@@ -192,7 +203,7 @@
 #' @seealso [geom_auc()] for area under the curve plots with `ggplot2`.
 #'
 #' @export
-plot.distribution <- function(x, which = c("pdf", "cdf", "score", "hessian"),
+plot.distribution <- function(x, which = c("pdf", "cdf", "score", "hessian", "moments"),
                               xlim   = NULL, ylim = NULL, plim = c(0.001, 0.999),
                               xlab   = NULL, ylab = NULL, main = NULL,
                               lwd = 2, col = NULL,
@@ -243,6 +254,10 @@ plot.distribution <- function(x, which = c("pdf", "cdf", "score", "hessian"),
             is.numeric(plim) && length(plim) == 2L && all(plim > 0 & plim < 1)
     )
 
+    ## TODO: Either drop the 'moments' plot or adjust, extend, and implement
+    if (plot == "base" && which == "moments")
+        stop("TODO: For testing currently only implemented with tinyplot")
+
     ## Setting up list for reference line
     ref <- plot_arg2namedlist(ref, list(col = "gray50", lwd = 1.5, lty = 1))
 
@@ -286,23 +301,29 @@ plot.distribution <- function(x, which = c("pdf", "cdf", "score", "hessian"),
     if (is.numeric(auc) && diff(auc) <= 0) stop("argument 'auc' misspecified, results in difference of <= 0")
 
     ## Calculating support points. If `xlim = NULL` use find_xlim() to detect the limits
-    at_lim <- if (is.null(xlim)) find_xlim(x, plim) else xlim
-    at <- if (dist_type == "discrete") {
-        seq.int(floor(at_lim[1]), ceiling(at_lim[2]), by = 1L)
-    } else {
-        seq(at_lim[1], at_lim[2], length.out = length.out)
-    }
+    if (which != "moments") {
+        at_lim <- if (is.null(xlim)) find_xlim(x, plim) else xlim
+        at <- if (dist_type == "discrete") {
+            seq.int(floor(at_lim[1]), ceiling(at_lim[2]), by = 1L)
+        } else {
+            seq(at_lim[1], at_lim[2], length.out = length.out)
+        }
 
-    ## If we have finite support of any of the distributions within the range of 'at'
-    ## we add them.
-    s  <- unique(as.vector(support(x)))
-    at <- sort(c(at, s[is.finite(s) & s >= min(at) & s <= max(at)]))
+        ## If we have finite support of any of the distributions within the range of 'at'
+        ## we add them.
+        s  <- unique(as.vector(support(x)))
+        at <- sort(c(at, s[is.finite(s) & s >= min(at) & s <= max(at)]))
+    } else {
+        at <- NULL # For which == 'moments'
+    }
 
     ## Preparing data (long format)
     data <- if (which %in% c("pdf", "cdf")) {
-        prepare_tinyplot_cdfpdf(x, at = at, which = which, num_approx = num_approx)
+        prepare_plot_cdfpdf(x, at = at, which = which, num_approx = num_approx)
     } else if (which %in% c("score", "hessian")) {
-        prepare_tinyplot_scorehessian(x, at = at, which = which, num_approx = num_approx)
+        prepare_plot_scorehessian(x, at = at, which = which, num_approx = num_approx)
+    } else if (which == "moments") {
+        prepare_plot_moments(x, num_approx = num_approx)
     } else {
         stop("TODO: not yet implemented (which =", which, ")")
     }
@@ -501,24 +522,30 @@ plot_distribution_tinyplot <- function(data,
     if (is.list(legend) && is.null(legend$labeller)) legend$labeller <- labeller[[1]]
 
     ## Setting up default formula (can't be changed by the user)
+    fwhich <- gsub("^moments$", "moment", which)
     if (nd == 1L) {
-        f <- paste(which, "~ x")
+        f <- paste(fwhich, "~ x")
     } else if (nd > nmax && dist_type == "continuous") {
-        f <- paste(which, "~ x | as.numeric(id)")
+        f <- paste(fwhich, "~ x | as.numeric(id)")
         legend$title <- "index"
         legend$labeller <- labeller <- NULL   # Remove labeller
     } else if (nd > nmax && dist_type == "discrete") {
-        f <- paste(which, "~ x | as.numeric(id)")
+        f <- paste(fwhich, "~ x | as.numeric(id)")
         legend$title <- "index"
         legend$labeller <- labeller <- NULL   # Remove labeller
         dodge <- FALSE
     } else {
-        f <- paste(which, "~ x | id")
+        f <- paste(fwhich, "~ x | id")
     }
+    rm(fwhich)
     formula <- as.formula(f)
 
     ## Default faceting for score/hessian
-    if (is.null(facet) && "parameter" %in% names(data)) facet <- as.formula("~ parameter")
+    facet <- if (is.null(facet) && which == "moments") {
+        as.formula("type ~ parameter")
+    } else if (is.null(facet) && "parameter" %in% names(data)) {
+        as.formula("~ parameter")
+    }
 
     ## Setting up facet arguments and legend if required
     if (is.null(facet.args)) facet.args <- list(free = TRUE)
@@ -544,12 +571,20 @@ plot_distribution_tinyplot <- function(data,
     }
     lwd   <- if (is.null(lwd) && dist_type == "discrete") 1 else lwd
     href  <- if (isFALSE(ref)) NULL else switch(which, "pdf" = 0, "cdf" = 0:1, NULL)
-    type  <- if (is.null(type)) type_distribution(dodge = dodge, fixed.dodge = TRUE, auc = auc, alpha = alpha) else type
+    type  <- if (is.null(type) && which == "moments") {
+        tinyplot::type_points()
+    } else if (is.null(type)) {
+        type_distribution(dodge = dodge, fixed.dodge = TRUE, auc = auc, alpha = alpha)
+    } else {
+        type
+    }
 
     ## Default 'draw' method: reference lines via base graphics, drawn per facet
     ## underneath the foreground. Using tinyplot_add() here fails with free facets.
     ## Stems are drawn by type_distribution() itself.
-    if (is.null(draw) && !is.null(href)) {
+    if (is.null(draw) && which == "moments") {
+        draw <- bquote(graphics::abline(0, 1, col = "gray70", lwd = 2, lty = 1))
+    } else if (is.null(draw) && !is.null(href)) {
         draw <- bquote(graphics::abline(h = .(href), col = .(ref$col), lwd = .(ref$lwd), lty = .(ref$lty)))
     }
 
@@ -572,7 +607,11 @@ plot_distribution_tinyplot <- function(data,
         formula[[2L]] <- str2lang(paste0("num_", which))
         if (is.null(num_approx$cex) & is.numeric(list(...)$cex)) list(...)$cex * 1.5 else 1.5
 
-        type <- type_distribution(dodge = dodge, fixed.dodge = TRUE)
+        type <- if (which == "moments") {
+            tinyplot::type_points()
+        } else {
+            type_distribution(dodge = dodge, fixed.dodge = TRUE)
+        }
         tinyplot::tinyplot_add(formula, data = data, facet = facet, legend = FALSE,
                                type = type,
                                cex   = num_approx$cex, pch = num_approx$pch, col = num_approx$col,
@@ -777,7 +816,7 @@ params2labels <- function(d, digits = 3L, trim = TRUE) {
 
 
 ## Prepare long-format data.frame with cdf/pdf used for plotting
-prepare_tinyplot_cdfpdf <- function(d, at, labels, which = c("pdf", "cdf"), num_approx = FALSE) {
+prepare_plot_cdfpdf <- function(d, at, which = c("pdf", "cdf"), num_approx = FALSE) {
     which  <- match.arg(which)
     labels <- params2labels(d)
 
@@ -802,7 +841,7 @@ prepare_tinyplot_cdfpdf <- function(d, at, labels, which = c("pdf", "cdf"), num_
 }
 
 ## Prepare long-format data.frame with score used for plotting
-prepare_tinyplot_scorehessian <- function(d, at, which = c("score", "hessian"), num_approx = FALSE) {
+prepare_plot_scorehessian <- function(d, at, which = c("score", "hessian"), num_approx = FALSE) {
     which  <- match.arg(which)
     labels <- params2labels(d)
 
@@ -845,6 +884,43 @@ prepare_tinyplot_scorehessian <- function(d, at, which = c("score", "hessian"), 
     return(res)
 }
 
+## Prepare long-format data.frame with cdf/pdf used for plotting
+prepare_plot_moments <- function(d, num_approx = FALSE) {
+    labels <- params2labels(d)
+    cls    <- class(d)[1L]
+
+    ## Check which methods are available
+    available <- c("mean", "variance", "skewness", "kurtosis")
+    available <- setNames(sapply(available, function(f) hasS3method(f, cls)), available)
+    if (!any(available)) stop("no analytic moments methods available for ", cls, " distribution")
+
+    ## Calculating moments, preparing return
+    res <- cbind(setNames(data.frame(d), "distribution"),
+                 data.frame(value = NA_real_, moment = NA_character_, id = factor(seq_along(d))))
+
+    calc_moment <- function(f, df) {
+        data.frame(moment = get(f)(d), type = f,
+                   x = d_x, parameter = d_param, id = d_id, label = d_label)
+    }
+
+    d_df    <- as.data.frame(as.list(d))
+
+    d_param <- rep(names(d_df), each = length(d))
+    d_x     <- as.numeric(unlist(d_df))
+    d_id    <- rep(seq_along(d), times = ncol(d_df))
+    d_label <- rep(params2labels(d), times = ncol(d_df))
+
+    res     <- do.call(rbind, lapply(names(available)[available], calc_moment, df = res))
+    print(head(res))
+
+    ## Converting id and moment into factors
+    res$id   <- factor(res$id)
+    res$type <- factor(res$type, levels = names(available)[available])
+
+    ## Combine with the original distributions object and return
+    res <- cbind(setNames(as.data.frame(rep(rep(d, times = ncol(d_df)), sum(available))), "distribution"), res)
+    return(res)
+}
 
 ## Helper function to throw a warning if the user sets non-default arguments
 ## while using base plotting, but these are tinyplot-only features.

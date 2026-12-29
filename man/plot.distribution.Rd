@@ -6,7 +6,7 @@
 \usage{
 \method{plot}{distribution}(
   x,
-  which = c("pdf", "cdf", "score", "hessian"),
+  which = c("pdf", "cdf", "score", "hessian", "moments"),
   xlim = NULL,
   ylim = NULL,
   plim = c(0.001, 0.999),
@@ -34,7 +34,7 @@
 \arguments{
 \item{x}{object of class \code{distribution}.}
 
-\item{which}{one of \code{"pdf"} (default), \code{"cdf"}, \code{"score"} or \code{"hessian"}.}
+\item{which}{one of \code{"pdf"} (default), \code{"cdf"}, \code{"score"}, \code{"hessian"}, or \code{"moments"}.}
 
 \item{xlim, ylim}{numeric vectors of length two with the limits of the x-axis and
 the y-axis. Both default to \code{NULL} and are chosen automatically. \code{xlim} also
@@ -135,6 +135,8 @@ data frame (or tibble data frame) with a series of additional attributes
 used for plotting. If \code{plot = FALSE} the object is returned explicitly.
 Can be useful to fine-tune the plot or create a custom plot. The object
 returned includes the following variables:
+
+\strong{For cdf, pdf, score and hessian}
 \itemize{
 \item distribution: object of class \code{distribution}.
 \item x: support points along the x-axis the plots are based on.
@@ -143,6 +145,16 @@ returned includes the following variables:
 between different distributions in case the parameters are identical/equal.
 \item pdf, cdf, score, or hessian depending on argument \code{which}. In case
 which is \code{"score"} or \code{"hessian"} an extra variable parameter is returned.
+}
+
+\strong{For moments}
+\itemize{
+\item distribution: object of class \code{distribution}.
+\item moment/type: numeric value and 'type' of moment (mean, variance, ...).
+\item x/parameter: value and type of the distribution for which the moment is calculated.
+\item id: factor, a unique ID for each distribution.
+\item label: character, label used for plotting the legend, not necessarily unique
+between different distributions in case the parameters are identical/equal.
 }
 }
 \description{
