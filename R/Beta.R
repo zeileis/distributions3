@@ -1,10 +1,8 @@
 #' Create a Beta distribution
 #'
 #'
-#' @param alpha The alpha parameter. `alpha` can be any value strictly
-#'   greater than zero. Defaults to `1`.
-#' @param beta The beta parameter. `beta` can be any value strictly
-#'   greater than zero. Defaults to `1`.
+#' @param alpha The alpha parameter. `alpha` can be any value in `[0, Inf]`. Defaults to `1`.
+#' @param beta The beta parameter. `beta` can be any value in `[0, Inf]`. Defaults to `1`.
 #'
 #' @return A `beta` object.
 #' @export
@@ -34,10 +32,15 @@
 #' cdf(X, quantile(X, 0.7))
 #' quantile(X, cdf(X, 0.7))
 Beta <- function(alpha = 1, beta = 1) {
+  if (!is.numeric(alpha)) alpha <- as.numeric(alpha)
+  if (!is.numeric(beta))  beta  <- as.numeric(beta)
   stopifnot(
     "parameter lengths do not match (only scalars are allowed to be recycled)" =
-      length(alpha) == length(beta) | length(alpha) == 1 | length(beta) == 1
+      length(alpha) == length(beta) | length(alpha) == 1 | length(beta) == 1,
+    "parameter 'alpha' must be in [0, Inf]" = all(alpha >= 0, na.rm = TRUE),
+    "parameter 'beta' must be in [0, Inf]" = all(beta  >= 0, na.rm = TRUE)
   )
+
   d <- data.frame(alpha = alpha, beta = beta)
   class(d) <- c("Beta", "distribution")
   d
@@ -64,7 +67,7 @@ variance.Beta <- function(x, ...) {
 skewness.Beta <- function(x, ...) {
   a <- x$alpha
   b <- x$beta
-  rval <- 2 * (b - a) * sqrt(a + b + 1) / (a + b + 2) * sqrt(a * b)
+  rval <- 2 * (b - a) * sqrt(a + b + 1) / ((a + b + 2) * sqrt(a * b))
   setNames(rval, names(x))
 }
 

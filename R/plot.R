@@ -291,8 +291,10 @@ plot.distribution <- function(x, which = c("pdf", "cdf", "score", "hessian"),
     ## we put the lower limit to 0 (or the minimum of what pdf() returned)
     if (is.null(ylim)) {
         ylim <- if (which == "pdf") {
-            c(min(0, min(data[, grep(which, names(data), value = TRUE)], na.rm = TRUE)),
-              max(data[, grep(which, names(data), value = TRUE)], na.rm = TRUE))
+            tmp <- as.vector(data[, grep(which, names(data))])
+            if (any(is.infinite(tmp))) warning("numeric infinite values created, will be ignored for plotting")
+            tmp <- tmp[is.finite(tmp)]
+            c(min(0, min(tmp, na.rm = TRUE)), max(tmp, na.rm = TRUE))
         } else if (which == "cdf") {
             c(min(0, min(data[, grep(which, names(data), value = TRUE)], na.rm = TRUE)),
               max(1, max(data[, grep(which, names(data), value = TRUE)], na.rm = TRUE)))
