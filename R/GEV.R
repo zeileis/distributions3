@@ -362,10 +362,250 @@ crps.GEV <- function(y, x, drop = TRUE, elementwise = NULL, ...) {
 # GEV: methods for score/hessian (documented on ?score-hessian for now)
 # ---------------------------------------------------------------------------
 
-## t = s^(-1 / xi) with s = 1 + xi * z, i.e. t = exp(-z) at xi = 0. For the
-## derivatives it is convenient that t ~ Exp(1) when X ~ GEV.
-gev_t <- function(z, xi) {
-  u <- xi * z
-  exp(-z * ifelse(abs(u) < 1e-8, 1 - u / 2, log1p(u) / u))
+#
+# With z = (x - mu) / sigma, s = 1 + xi * z, u = xi * z, L = log(s) and
+# t = s^(-1 / xi) (t = exp(-z) for xi = 0; t ~ Exp(1) if X ~ GEV), the
+# log-density on the support (s > 0) is
+#
+#   log f(x) = -log(sigma) + g(z, xi),   g(z, xi) = -(1 + 1 / xi) * L - t.
+#
+# Partial derivatives of g:
+#
+#   g_z     = (t - 1 - xi) / s
+#   g_xi    = (1 - t) * A - z / s
+#   g_zz    = (1 + xi) * (xi - t) / s^2
+#   g_zxi   = (t * A - 1) / s - (t - 1 - xi) * z / s^2
+#   g_xixi  = -t * A^2 + (1 - t) * dA + z^2 / s^2
+#
+# with A = L / xi^2 - z / (xi * s) = z^2 * a(u) and dA = dA / dxi = z^3 * da(u).
+# Score and Hessian follow from the chain rule with dz/dmu = -1 / sigma and
+# dz/dsigma = -z / sigma. a(u) and da(u) cancel badly for small |u| and are
+# evaluated by their Taylor series there:
+#
+#   a(u)  = sum_k (-1)^k       (k + 1)         / (k + 2) u^k
+#   da(u) = sum_k (-1)^(k + 1) (k + 1) (k + 2) / (k + 3) u^k
+#
+# (16 terms for |u| < 0.1; max. relative error 2e-14 against mpmath).
+#
+# The expected Hessian (Prescott and Walden, 1980) exists for xi > -1/2. With
+# p = (1 + xi)^2 Gamma(1 + 2 xi), G = Gamma(2 + xi), gamma = Euler's constant,
+# and q = G (digamma(1 + xi) + (1 + xi) / xi), at sigma = 1:
+#
+#   mu       = -p
+#   sigma    = -(1 - 2 G + p) / xi^2
+#   xi       = -(pi^2 / 6 + (1 - gamma + 1 / xi)^2 - 2 q / xi + p / xi^2) / xi^2
+#   mu:sigma = (p - G) / xi
+#   mu:xi    = (q - p / xi) / xi
+#   sigma:xi = (1 - gamma + (1 - G) / xi - q + p / xi) / xi^2
+#
+# The terms involving mu/sigma are divided by sigma^2 and sigma, respectively.
+# All but mu cancel badly for small |xi| and are evaluated by their Taylor
+# series for |xi| < 0.15 (26 terms; coefficients computed by a Cauchy contour
+# integral at 80 digits, checked against sympy; max. relative error 1e-12
+# against mpmath). For xi <= -1/2 the expected Hessian is infinite and NaN is
+# returned.
+
+## Horner scheme for the polynomial sum_j coef[j] x^(j - 1)
+gev_horner <- function(x, coef) {
+  rval <- coef[length(coef)] + 0 * x
+  for (j in rev(seq_len(length(coef) - 1L))) rval <- rval * x + coef[j]
+  rval
 }
 
+## Replace 'direct' by the Taylor series where |u| < tol
+gev_series <- function(u, direct, coef, tol) {
+  idx <- which(abs(u) < tol)
+  if (length(idx)) direct[idx] <- gev_horner(u[idx], coef)
+  direct
+}
+
+## Series coefficients of a(u) and da(u) (see above)
+gev_coef_a  <- local({ k <- 0:15; (-1)^k * (k + 1) / (k + 2) })
+gev_coef_da <- local({ k <- 0:15; (-1)^(k + 1) * (k + 1) * (k + 2) / (k + 3) })
+
+gev_a  <- function(u) gev_series(u, (log1p(u) - u / (1 + u)) / u^2, gev_coef_a, tol = 0.1)
+gev_da <- function(u) gev_series(u, (2 * (u / (1 + u) - log1p(u)) + (u / (1 + u))^2) / u^3, gev_coef_da, tol = 0.1)
+
+## Taylor coefficients (in xi, at xi = 0) of the expected Hessian at sigma = 1
+gev_ehess_coef <- list(
+  "sigma" = c(
+    -1.8236806608528795, 0.66496981432054814, -4.9957101318610846, 7.2678420707094409,
+    -16.399200223874523, 31.783275578366219, -64.09594240429881, 127.95720799443247,
+    -256.01623460522165, 511.99390320013646, -1024.0021643824662, 2047.9994054774529,
+    -4096.0002894781792, 8192.0000018887258, -16384.000064747499, 32768.000029763331,
+    -65536.000025396643, 131072.0000165212, -262144.00001160562, 524288.00000784139,
+    -1048576.0000053241, 2097152.0000035879, -4194304.0000024131, 8388608.0000016186,
+    -16777216.000001084, 33554432.000000723
+  ),
+  "xi" = c(
+    -2.4236060551770287, 5.4502140978602176, -14.301895501588152, 29.779348399063753,
+    -62.075981241605099, 125.94865214444874, -254.01021544863897, 509.99055195330442,
+    -1022.0002128989637, 2045.9983116672615, -4093.9996802359515, 8189.9996667122359,
+    -16381.999881815022, 32765.999930646176, -65533.999972013982, 131069.99998791929,
+    -262141.9999963498, 524285.99999973626, -1048574.0000010331, 2097150.0000013229,
+    -4194302.000001221, 8388606.0000009928, -16777214.000000756, 33554430.000000555,
+    -67108862.000000395, 134217726.00000028
+  ),
+  "mu:sigma" = c(
+    0.42278433509846713, 2.2355209912793192, -0.58339289507346181, 5.0699591426145991,
+    -7.2681090527781862, 16.410354269592656, -31.786128224187376, 64.098046337639516,
+    -127.95812756827129, 256.01672499367248, -511.99414414157229, 1024.0022860562726,
+    -2047.9994662703441, 4096.0003199317362, -8192.0000171236607, 16384.000072369279,
+    -32768.000033575438, 65536.000027303133, -131072.00001747461, 262144.0000120824,
+    -524288.00000807981, 1048576.0000054433, -2097152.0000036475, 4194304.0000024429,
+    -8388608.0000016335, 16777216.000001092
+  ),
+  "mu:xi" = c(
+    -0.41184033042643969, 0.2509079879131878, -3.7839071042725707, 6.3592950663535746,
+    -15.361701908449469, 30.784164634536143, -63.088065756292657, 126.95384964327943,
+    -255.01371541538114, 510.99246851815627, -1023.0013103145214, 2046.9989193652486,
+    -4095.0000153106225, 8190.9998495354166, -16382.99998090304, 32766.99998401686,
+    -65535.000000611806, 131071.00000317364, -262143.00000445446, 524287.00000402721,
+    -1048575.0000032978, 2097151.000002515, -4194303.0000018468, 8388607.0000013206,
+    -16777215.000000928, 33554431.000000644
+  ),
+  "sigma:xi" = c(
+    -0.33248490716027407, 3.7096580935190566, -6.3590280842848292, 15.350547862731338,
+    -30.781311988714986, 63.085961822951958, -126.9529300694406, 255.01322502693031,
+    -510.99222757672044, 1023.0011886407149, -2046.9988585723572, 4094.9999848570651,
+    -8190.9998343004809, 16382.999973281261, -32766.999980204753, 65534.999998705316,
+    -131071.00000222026, 262143.00000397771, -524287.00000378885, 1048575.0000031786,
+    -2097151.0000024554, 4194303.000001817, -8388607.0000013057, 16777215.00000092,
+    -33554431.000000641, 67108863.00000044
+  )
+)
+
+## Expected Hessian at sigma = 1 for the requested elements 'which'
+## (names as used by prep_deriv2_object(), e.g. "mu", "mu:sigma")
+gev_expected_hessian <- function(xi, which) {
+  ## Not defined for xi <= -1/2 (NA avoids warnings from gamma())
+  xd <- xi
+  xd[which(!(xi > -0.5))] <- NA_real_
+  p  <- (1 + xd)^2 * gamma(1 + 2 * xd)
+  G  <- gamma(2 + xd)
+  q  <- G * (digamma(1 + xd) + (1 + xd) / xd)
+  eg <- -digamma(1)
+
+  rval <- lapply(setNames(which, which), function(par) {
+    direct <- switch(par,
+      "mu"       = -p,
+      "sigma"    = -(1 - 2 * G + p) / xd^2,
+      "xi"       = -(pi^2 / 6 + (1 - eg + 1 / xd)^2 - 2 * q / xd + p / xd^2) / xd^2,
+      "mu:sigma" = (p - G) / xd,
+      "mu:xi"    = (q - p / xd) / xd,
+      "sigma:xi" = (1 - eg + (1 - G) / xd - q + p / xd) / xd^2)
+    if (par != "mu") direct <- gev_series(xd, direct, gev_ehess_coef[[par]], tol = 0.15)
+    direct[which(!(xi > -0.5) & !is.na(xi))] <- NaN
+    direct
+  })
+  return(rval)
+}
+
+#' @rdname score-hessian
+#' @name score-hessian
+#' @usage NULL
+#' @exportS3Method
+score.GEV <- function(d, x, which = NULL, drop = TRUE, ...) {
+  ## Calculating scores via the deriv2 method
+  deriv2(d, x, which, order = 1L, drop = drop, ...)
+}
+
+#' @rdname score-hessian
+#' @name score-hessian
+#' @usage NULL
+#' @exportS3Method
+hessian.GEV <- function(d, x, which = NULL, drop = TRUE, expected = FALSE, ...) {
+  stopifnot("argument 'expected' must be TRUE or FALSE" = isTRUE(expected) || isFALSE(expected))
+  if (expected && (missing(x) || is.null(x))) x <- 0 # dummy
+
+  ## Calculating Hessian via the deriv2 method
+  deriv2(d, x, which = which, order = 2L, drop = drop, expected = expected, ...)
+}
+
+## Score and Hessian of the GEV distribution in plain R (see the formulas
+## above). Same interface and return structure as deriv2.distribution
+## (see prep_deriv2_object() and prep_deriv2_return()).
+##
+## Conventions (as in the C deriv code):
+## - NA in 'x' (observed case) or in a parameter gives NA.
+## - 'x' outside the support (1 + xi * z <= 0) gives 0, as the log-density
+##   is constant (-Inf) there.
+## - For expected = TRUE the Hessian does not depend on 'x'; NaN for xi <= -1/2.
+#' @exportS3Method
+deriv2.GEV <- function(d, x, which = NULL, order = 1:2, drop = TRUE, expected = FALSE, cores = 1L, ...) {
+  ## If order == 2 and expected == TRUE we allow x to be NULL or missing
+  order <- unique(as.integer(order))
+  if (identical(order, 2L) && isTRUE(expected) && (missing(x) || is.null(x))) x <- 0 # dummy
+
+  n        <- max_length(d, x)
+  expected <- as.logical(expected)[1L]
+
+  stopifnot(
+    "argument 'order' must evaluate to 1, 2, or 1:2" = length(order) > 0 && all(order %in% 1:2),
+    "argument 'expected' must be TRUE or FALSE"      = isTRUE(expected) || isFALSE(expected)
+  )
+
+  ## Which derivatives to calculate, and the named lists to be filled
+  deriv2 <- prep_deriv2_object(d = d, n = n, which = which, order = order)
+  obs    <- !is.null(deriv2$hessian) && !expected # observed Hessian required?
+
+  ## Quantities depending on x, shared by score and observed Hessian
+  if (!is.null(deriv2$score) || obs) {
+    z   <- rep_len((as.double(x) - d$mu) / d$sigma, n)
+    ## Outside the support: dummy z = 0 (avoids warnings), result set to 0 below
+    out <- which(1 + d$xi * z <= 0)
+    z[out] <- 0
+    u   <- d$xi * z
+    s   <- 1 + u
+    r   <- log1p(u) / u # L / u, i.e. -log(t) = z * r
+    r[which(u == 0)] <- 1
+    t   <- exp(-z * r)
+    gz  <- (t - 1 - d$xi) / s
+    ## Only needed for derivatives with respect to xi
+    if (any(grepl("xi", c(names(deriv2$score), if (obs) names(deriv2$hessian)))))
+      A <- z^2 * gev_a(u)
+  }
+
+  ## Calculating scores if requested
+  for (par in names(deriv2$score)) {
+    rval <- switch(par,
+      "mu"    = -gz / d$sigma,
+      "sigma" = -(1 + z * gz) / d$sigma,
+      "xi"    = (1 - t) * A - z / s)
+    rval[out] <- 0
+    deriv2$score[[par]] <- rval
+  }
+
+  ## Calculating Hessian if requested
+  if (obs) {
+    gzz <- (1 + d$xi) * (d$xi - t) / s^2
+    if (any(grepl("xi", names(deriv2$hessian))))
+      gzxi <- (t * A - 1) / s - (t - 1 - d$xi) * z / s^2
+    for (par in names(deriv2$hessian)) {
+      rval <- switch(par,
+        "mu"       = gzz / d$sigma^2,
+        "sigma"    = (1 + z^2 * gzz + 2 * z * gz) / d$sigma^2,
+        "xi"       = -t * A^2 + (1 - t) * z^3 * gev_da(u) + z^2 / s^2,
+        "mu:sigma" = (z * gzz + gz) / d$sigma^2,
+        "mu:xi"    = -gzxi / d$sigma,
+        "sigma:xi" = -z * gzxi / d$sigma)
+      rval[out] <- 0
+      deriv2$hessian[[par]] <- rval
+    }
+  } else if (!is.null(deriv2$hessian)) {
+    ## Expected Hessian (at sigma = 1), scaled by sigma, recycled to length n
+    eh <- gev_expected_hessian(d$xi, names(deriv2$hessian))
+    for (par in names(eh)) {
+      scale <- switch(par, "xi" = 1, "mu:xi" = , "sigma:xi" = d$sigma, d$sigma^2)
+      deriv2$hessian[[par]] <- rep_len(eh[[par]] / scale, n)
+    }
+  }
+
+  ## return score or hessian or list of both
+  rval <- list()
+  rval$score   <- prep_deriv2_return(deriv2$score,   deriv2$which$score,   drop = drop, distribution_names = names(d))
+  rval$hessian <- prep_deriv2_return(deriv2$hessian, deriv2$which$hessian, drop = drop, distribution_names = names(d))
+
+  if (length(rval) == 1L) rval <- rval[[1L]]
+  return(rval)
+}
