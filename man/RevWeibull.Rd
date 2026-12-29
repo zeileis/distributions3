@@ -13,7 +13,7 @@ RevWeibull(location = 0, scale = 1, shape = 1)
 \item{scale}{The scale parameter \eqn{s}.
 \code{scale} can be any positive number.  Defaults to \code{1}.}
 
-\item{shape}{The scale parameter \eqn{\alpha}.
+\item{shape}{The shape parameter \eqn{\alpha}.
 \code{shape} can be any positive number.  Defaults to \code{1}.}
 }
 \value{
@@ -21,7 +21,7 @@ A \code{RevWeibull} object.
 }
 \description{
 The reversed (or negated) Weibull distribution is a special case of the
-\verb{\link{GEV}} distribution, obtained when the GEV shape parameter \eqn{\xi}
+\verb{[GEV()]} distribution, obtained when the GEV shape parameter \eqn{\xi}
 is negative.  It may be referred to as a type III extreme value
 distribution.
 }

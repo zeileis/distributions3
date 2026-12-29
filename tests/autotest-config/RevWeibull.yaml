@@ -6,7 +6,9 @@ name: RevWeibull
 ## Name of parameters and supported range/values.
 parameters:
   valid:
-    location: [ 0.0, 2.0, -3.5, 5.0, -1.5]
+    ## Parameters are combined row by row. The autotests evaluate at x = 1,
+    ## which must lie in the support (x < location) of every row.
+    location: [ 1.5, 2.0,  3.5, 5.0,  1.2]
     scale:    [ 1.0, 0.8,  2.0, 1.2,  0.6]
     shape:    [ 1.0, 1.5,  2.5, 3.0,  4.0]
   invalid:
@@ -25,3 +27,8 @@ tests:
     ## TODO(R): Excluded for now as the current CRAN release
     ##          of revdbayes does not allow scale to be NA
     - params_NA
+    ## For shape <= 2 some elements of the expected hessian are infinite (the
+    ## integral diverges), and the numeric fallback errors. The analytic
+    ## expected hessian is checked against integration over t ~ Exp(1) in
+    ## test-RevWeibull.R.
+    - hessian_expected_compare2numeric

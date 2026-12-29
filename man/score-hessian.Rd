@@ -3,9 +3,9 @@
 %   R/Cauchy.R, R/ChiSquare.R, R/Erlang.R, R/Exponential.R, R/ExponentialR.R,
 %   R/GPareto.R, R/Gamma.R, R/GammaR.R, R/Geometric.R, R/Gumbel.R,
 %   R/HurdlePoisson.R, R/LogNormal.R, R/Logistic.R, R/NegativeBinomial.R,
-%   R/Normal.R, R/Poisson.R, R/SinhArcsinh.R, R/StudentsT.R, R/Uniform.R,
-%   R/Weibull.R, R/ZINegativeBinomial.R, R/ZIPoisson.R, R/ZTNegativeBinomial.R,
-%   R/ZTPoisson.R, R/score-hessian.R
+%   R/Normal.R, R/Poisson.R, R/RevWeibull.R, R/SinhArcsinh.R, R/StudentsT.R,
+%   R/Uniform.R, R/Weibull.R, R/ZINegativeBinomial.R, R/ZIPoisson.R,
+%   R/ZTNegativeBinomial.R, R/ZTPoisson.R, R/score-hessian.R
 \name{score-hessian}
 \alias{score-hessian}
 \alias{score.Bernoulli}
@@ -46,6 +46,8 @@
 \alias{hessian.Normal}
 \alias{score.Poisson}
 \alias{hessian.Poisson}
+\alias{score.RevWeibull}
+\alias{hessian.RevWeibull}
 \alias{score.SinhArcsinh}
 \alias{hessian.SinhArcsinh}
 \alias{score.StudentsT}
