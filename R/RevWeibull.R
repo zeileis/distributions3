@@ -75,19 +75,19 @@
 #' cdf(X, quantile(X, 0.7))
 #' quantile(X, cdf(X, 0.7))
 RevWeibull <- function(location = 0, scale = 1, shape = 1) {
-  if (any(scale <= 0)) {
-    stop("scale must be positive")
-  }
-  if (any(shape <= 0)) {
-    stop("shape must be positive")
-  }
+  if (!is.numeric(location)) location <- as.numeric(location)
+  if (!is.numeric(scale))    scale    <- as.numeric(scale)
+  if (!is.numeric(shape))    shape    <- as.numeric(shape)
+
   stopifnot(
     "parameter lengths do not match (only scalars are allowed to be recycled)" =
       length(location) == length(scale) & length(location) == length(shape) |
         sum(c(length(location) == 1, length(scale) == 1, length(shape) == 1)) >= 2 |
         length(location) == length(scale) & length(shape) == 1 |
         length(location) == length(shape) & length(scale) == 1 |
-        length(scale) == length(shape) & length(location) == 1
+        length(scale) == length(shape) & length(location) == 1,
+    "parameter 'scale' must be in (0, Inf]" = all(scale > 0, na.rm = TRUE),
+    "parameter 'shape' must be in (0, Inf]" = all(shape > 0, na.rm = TRUE)
   )
 
   d <- data.frame(location = location, scale = scale, shape = shape)
@@ -100,16 +100,35 @@ RevWeibull <- function(location = 0, scale = 1, shape = 1) {
 mean.RevWeibull <- function(x, ...) {
   check_dots_used()
   if (!length(x)) return(numeric())
-  rval <- x$location + x$scale * gamma(1 + 1 / x$shape)
+  rval <- x$location - x$scale * gamma(1 + 1 / x$shape)
   setNames(rval, names(x))
 }
 
 #' @export
 variance.RevWeibull <- function(x, ...) {
-  rval <- x$scale^2 * gamma(1 + 2 / x$shape) - gamma(1 + 1 / x$shape)^2
+  rval <- x$scale^2 * (gamma(1 + 2 / x$shape) - gamma(1 + 1 / x$shape)^2)
   setNames(rval, names(x))
 }
 
+#' @export
+skewness.RevWeibull <- function(x, ...) {
+  g1 <- gamma(1 + 1 / x$shape)
+  g2 <- gamma(1 + 2 / x$shape)
+  g3 <- gamma(1 + 3 / x$shape)
+  v  <- g2 - g1^2
+  setNames(-(g3 - 3 * g1 * g2 + 2 * g1^3) / v^(3 / 2), names(x))
+}
+
+#' @export
+kurtosis.RevWeibull <- function(x, ...) {
+  g1 <- gamma(1 + 1 / x$shape)
+  g2 <- gamma(1 + 2 / x$shape)
+  g3 <- gamma(1 + 3 / x$shape)
+  g4 <- gamma(1 + 4 / x$shape)
+  v <- g2 - g1^2
+  mu4 <- g4 - 4 * g1 * g3 + 6 * g1^2 * g2 - 3 * g1^4
+  setNames(mu4 / v^2 - 3, names(x))
+}
 
 #' Draw a random sample from an RevWeibull distribution
 #'
