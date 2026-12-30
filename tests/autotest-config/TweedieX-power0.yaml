@@ -3,7 +3,7 @@ name: TweedieX
 
 ## Testing TweedieX with power = 0.
 ## With power = 0 the # Tweedie distribution equals
-## Normal(mu = mu, sigma = 1 / phi)
+## Normal(mu = mu, sigma = sqrt(phi))
 parameters:
   valid:
     mu:    [0.0, -3.0, 1.5, 5.0]

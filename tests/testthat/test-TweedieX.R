@@ -5,7 +5,7 @@
 if (interactive()) { library("distributions3"); library("testthat") }
 
 ## The TweedieX distribution reduces to:
-## - Normal(mu = mu, sigma = 1 / phi) when power = 0
+## - Normal(mu = mu, sigma = sqrt(phi)) when power = 0
 ## - Poisson(lambda = mu) when power = 1 and phi = 1
 ## - Gamma(shape = 1 / phi, rate = 1 / (phi * mu)) when power = 2
 
@@ -13,7 +13,7 @@ if (interactive()) { library("distributions3"); library("testthat") }
 mu0  <- c(0.0, -3.0, 1.5, 5.0)
 phi0 <- c(1.0,  0.5, 0.5, 0.3)
 d0   <- TweedieX(mu = mu0, phi = phi0, power = 0)
-x0   <- Normal(mu = mu0, sigma = 1 / phi0)
+x0   <- Normal(mu = mu0, sigma = sqrt(phi0))
 xx0  <- seq(-3, 3, length.out = 4)
 
 ## power = 1
@@ -50,19 +50,17 @@ test_that("fit_mle.TweedieX is missing", {
 
 
 ## power = 0: Comparing TweedieX (d0) against Normal distribution (x0)
-test_that("TweedieX with power = 0 is equal to a Normal distribution", {
-    ## TODO: Fairly large differences
-
+test_that("TweedieX with power = 0 is equal to Normal(mu, sqrt(phi))", {
     ## pdf
     expect_silent(x <- pdf(d0, xx0))
-    expect_equal(x, pdf(x0, xx0), tolerance = 0.2)
+    expect_equal(x, pdf(x0, xx0))
 
     expect_silent(x <- pdf(d0, xx0, log = TRUE))
-    expect_equal(x, pdf(x0, xx0, log = TRUE), tolerance = 2)
+    expect_equal(x, pdf(x0, xx0, log = TRUE))
 
     ## cdf
     expect_silent(x <- cdf(d0, xx0))
-    expect_equal(x, cdf(x0, xx0), tolerance = 0.5)
+    expect_equal(x, cdf(x0, xx0))
 
     ## Moments
     expect_silent(x <- mean(d0))
@@ -77,7 +75,7 @@ test_that("TweedieX with power = 0 is equal to a Normal distribution", {
 
 
 ## power = 1: Comparing TweedieX (d1) against Poisson distribution (x1)
-test_that("TweedieX with power = 1 is equal to a Poisson distribution", {
+test_that("TweedieX with power = 1, phi = 1 is equal to Poisson(mu)", {
     ## pdf
     expect_silent(x <- pdf(d1, xx1))
     expect_equal(x, pdf(x1, xx1))
@@ -102,7 +100,7 @@ test_that("TweedieX with power = 1 is equal to a Poisson distribution", {
 
 
 ## power = 2: Comparing TweedieX (d2) against Gamma distribution (x2)
-test_that("TweedieX with power = 2 is equal to a Gamma distribution", {
+test_that("TweedieX with power = 2 is equal to Gamma(1/phi, 1/(mu * phi))", {
     ## pdf
     expect_silent(x <- pdf(d2, xx2))
     expect_equal(x, pdf(x2, xx2))
