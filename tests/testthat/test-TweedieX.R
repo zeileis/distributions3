@@ -136,3 +136,37 @@ test_that("TweedieX with power = 2 is equal to Gamma(1/phi, 1/(mu * phi))", {
 })
 
 
+
+
+## power > 2: the density uses the Feller (Dunn-Smyth) series where it is
+## certified and Zolotarev's integral otherwise; references are the series
+## summed with mpmath (100 digits). The points cover both sides of the switch
+## (x^(-a) <= 3.5 for the series, see tw_stable_logd_series()).
+test_that("TweedieX density for power > 2 (series and integral paths)", {
+    ref <- rbind(
+      c(3.2,  0.05, -5.2971164514156211),   # integral
+      c(3.2,  0.1,  -1.2153694859182863),
+      c(3.2,  0.15, -0.32391716061549193),  # around the switch
+      c(3.2,  0.3,  -0.048858613417992106),
+      c(3.2,  2,    -2.1981705238457355),   # series
+      c(3.2,  30,   -7.9948575214394231),
+      c(6,    0.2,  -17.117014499851204),
+      c(6,    0.5,  0.47660765115135132),
+      c(6,    5,    -4.5418913169595977),
+      c(6,    50,   -9.0778615633833136),
+      c(2.2,  0.5,  -0.87227389364327103),
+      c(2.2,  2,    -1.9881152237831023),
+      c(2.2,  20,   -7.7792015380530915),
+      c(20,   3,    -4.5715544876314714),
+      c(20,   25,   -9.2827254770097156))
+    ld <- dtweediex(ref[, 2], mu = 2.1, phi = 1.5, power = ref[, 1], log = TRUE)
+    expect_equal(ld, ref[, 3], tolerance = 1e-12)
+
+    ## agrees with the tweedie package on a fine grid
+    skip_if_not_installed("tweedie")
+    x <- seq(0.1, 30, by = 0.1)
+    for (p in c(2.5, 3.2, 6)) {
+        expect_equal(dtweediex(x, mu = 2.1, phi = 1.5, power = p),
+                     tweedie::dtweedie(y = x, mu = 2.1, phi = 1.5, power = p), tolerance = 1e-8)
+    }
+})

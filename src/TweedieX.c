@@ -364,9 +364,61 @@ static double tw_zolo_root(double t, void *ctx)
     return tw_logA(t, r->a) + r->lu;
 }
 
-/* log f_X(x) given lx = log(x); if r1/r2 are not NULL also J1/J0 and J2/J0 */
+/* log f_X(x) by the Feller (Dunn-Smyth) series, given lx = log(x):
+ *
+ *   f_X(x) = 1 / (pi x) sum_{k >= 1} (-1)^(k+1) Gamma(k a + 1) / k! sin(pi k a) x^(-k a)
+ *
+ * which converges for all x > 0 (0 < a < 1), fast for large x. The terms are
+ * not strictly alternating, so the result is accepted only if it is certified:
+ *  - tail bound: once the magnitudes m_k = Gamma(k a + 1) / k! x^(-k a) decrease,
+ *    the remaining sum is below m_k r / (1 - r), r = m_k / m_(k-1) (the ratio
+ *    keeps decreasing), and this must be below 1e-17 |S|;
+ *  - cancellation: the largest term must not exceed 100 |S| (rounding error
+ *    then below ~1e-13 relative), and S > 0.
+ * Returns 1 and sets *ld on success, 0 if the integral must be used instead
+ * (small x, where the terms cancel, or more than TW_SERIES_KMAX terms).
+ * Pre-screen: the series is never accepted for x^(-a) > 3.5 (it is for
+ * x^(-a) <= 3 at most, less for a close to 0 or 1), so these cases go to the
+ * integral without summing (e.g. all of p close to 2, where b is extreme).
+ */
+#define TW_SERIES_KMAX 100
+
+static int tw_stable_logd_series(double lx, double a, double *ld)
+{
+    double lmax = R_NegInf, S = 0.0, prev = R_NegInf, lfact = 0.0;
+    int k, converged = 0;
+
+    if (-a * lx > log(3.5)) return 0;
+
+    for (k = 1; k <= TW_SERIES_KMAX; k++) {
+        lfact += log((double) k);                                   /* log k! */
+        double lm = lgammafn(k * a + 1.0) - lfact - k * a * lx;    /* log m_k */
+        double sn = sin(M_PI * fmod(k * a, 2.0));
+        if (k % 2 == 0) sn = -sn;                                   /* (-1)^(k+1) */
+
+        /* S is scaled by exp(-lmax), lmax the largest log magnitude so far */
+        if (lm > lmax) { S *= exp(lmax - lm); lmax = lm; }
+        S += sn * exp(lm - lmax);
+
+        if (lm < prev) {
+            double r = exp(lm - prev);
+            if (exp(lm - lmax) * r / (1.0 - r) < 1e-17 * fabs(S)) { converged = 1; break; }
+        }
+        prev = lm;
+    }
+
+    if (!converged || !(S >= 1e-2)) return 0;
+    *ld = -log(M_PI) - lx + lmax + log(S);
+    return 1;
+}
+
+/* log f_X(x) given lx = log(x); if r1/r2 are not NULL also J1/J0 and J2/J0.
+ * The density alone (r1 == NULL) uses the series where it is certified. */
 static double tw_stable_logd(double lx, double a, double *r1, double *r2)
 {
+    double ld;
+    if (r1 == NULL && tw_stable_logd_series(lx, a, &ld)) return ld;
+
     double g   = a / (1.0 - a);
     double lu  = -g * lx;
     double lA0 = g * log(a) + log1p(-a);
@@ -502,8 +554,8 @@ double tw_logd1(double y, double mu, double phi, double power)
         return dpois(nearbyint(k), mu / phi, 1);
     }
     if (power == 2.0) return dgamma(y, 1.0 / phi, phi * mu, 1);
-    if (power < 2.0) return tw_cp_logd(y, mu, phi, power);
-    if (y == 0.0) return R_NegInf;
+    if (power < 2.0)  return tw_cp_logd(y, mu, phi, power);
+    if (y == 0.0)     return R_NegInf;
     if (power == 3.0) return tw_ig_logd(y, mu, 1.0 / phi);
     return tw_bigp_logd(y, mu, phi, power);
 }
