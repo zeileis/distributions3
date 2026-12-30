@@ -142,6 +142,7 @@ Other continuous distributions:
 \code{\link[=RevWeibull]{RevWeibull()}},
 \code{\link[=StudentsT]{StudentsT()}},
 \code{\link[=Tukey]{Tukey()}},
+\code{\link[=TweedieX]{TweedieX()}},
 \code{\link[=Uniform]{Uniform()}},
 \code{\link[=Weibull]{Weibull()}}
 }

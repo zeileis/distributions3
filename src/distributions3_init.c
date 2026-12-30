@@ -32,6 +32,13 @@ SEXP c_deriv_HurdlePoisson(SEXP x_sexp, SEXP params_sexp, SEXP score_sexp, SEXP 
 /* score and hessian for SinhArcsinh */
 SEXP c_deriv_SinhArcsinh(SEXP x_sexp, SEXP params_sexp, SEXP score_sexp, SEXP hessian_sexp, SEXP expected_sexp, SEXP ncores);
 
+/* d/p/q/r functions and score/hessian for the Tweedie distribution */
+SEXP c_dtweediex(SEXP x, SEXP mu, SEXP phi, SEXP power, SEXP give_log);
+SEXP c_ptweediex(SEXP q, SEXP mu, SEXP phi, SEXP power, SEXP lower_tail, SEXP log_p);
+SEXP c_qtweediex(SEXP p, SEXP mu, SEXP phi, SEXP power, SEXP lower_tail, SEXP log_p);
+SEXP c_rtweediex(SEXP mu, SEXP phi, SEXP power);
+SEXP c_deriv_TweedieX(SEXP x_sexp, SEXP params_sexp, SEXP score_sexp, SEXP hessian_sexp, SEXP expected_sexp, SEXP ncores);
+
 static R_CallMethodDef CallEntries[] = {
   {"c_CRPS_numeric", (DL_FUNC) &c_CRPS_numeric, 5},
   {"c_moments_numeric", (DL_FUNC) &c_moments_numeric, 5},
@@ -43,6 +50,11 @@ static R_CallMethodDef CallEntries[] = {
   {"c_deriv_ZTPoisson", (DL_FUNC) &c_deriv_ZTPoisson, 6},
   {"c_deriv_HurdlePoisson", (DL_FUNC) &c_deriv_HurdlePoisson, 6},
   {"c_deriv_SinhArcsinh", (DL_FUNC) &c_deriv_SinhArcsinh, 6},
+  {"c_dtweediex", (DL_FUNC) &c_dtweediex, 5},
+  {"c_ptweediex", (DL_FUNC) &c_ptweediex, 6},
+  {"c_qtweediex", (DL_FUNC) &c_qtweediex, 6},
+  {"c_rtweediex", (DL_FUNC) &c_rtweediex, 3},
+  {"c_deriv_TweedieX", (DL_FUNC) &c_deriv_TweedieX, 6},
   {NULL, NULL, 0}
 };
 

@@ -1,0 +1,57 @@
+## Name of the distribution, also defines the name of the constructor function
+name: TweedieX
+
+## Name of parameters and supported range/values. Parameters are zipped row
+## by row (equal lengths). Rows cover the compound Poisson-Gamma case
+## (1 < power < 2, mixed: point mass at 0), the inverse Gaussian (power = 3)
+## closed form, and the tilted positive stable case (power > 2).
+## power = 0 (Normal, support R), power = 1 (scaled Poisson, discrete lattice),
+## and power = 2 (Gamma) are covered in test-Tweedie.R: the support and the
+## distribution type differ for 0 and 1, and at power = 2 the generic numeric
+## score (finite differences with step ~6e-6 in power, across 2) is less
+## accurate than the score itself (relative error ~3e-4).
+parameters:
+  valid:
+    mu:    [2.0, 1.0, 1.2, 0.5, 3.0, 1.0, 2.0]
+    phi:   [1.0, 0.5, 0.5, 0.5, 0.5, 1.0, 0.3]
+    power: [0.0, 1.0, 1.2, 1.8, 2.5, 3.0, 4.0]
+  invalid:
+    mu:    [-1, -1e-10, 0]
+    phi:   [-1, -1e-10, 0]
+    power: [-1, -1e-10, 1e-10, 0.999]
+
+support:
+  lower: 0
+  upper: .inf
+
+## Rows mix the compound Poisson-Gamma case (neither discrete nor continuous)
+## and power >= 2 (continuous).
+distributiontype:
+  discrete: false
+  continuous: false
+
+tests:
+  exclude:
+    ## TODO(R): is_discrete() is TRUE for power == 1
+    ##          is_continuous() is TRUE for the power >= 2
+    ##          Must be covered in the manual tests.
+    - is_discrete
+    - is_continuous
+    ## TODO(R): The numeric moments (c_moments_numeric) evaluate 5000
+    ##          quantiles per distribution, i.e., minutes for power > 2
+    ##          (each quantile inverts a cdf that integrates the density).
+    ##          The moments are closed form; test-TweedieX.R checks them
+    ##          against numerical integration of the density.
+    - mean_compare2numeric
+    - variance_compare2numeric
+    - skewness_compare2numeric
+    - kurtosis_compare2numeric
+    ## TODO(R): hessian.distribution(expected = TRUE) integrates over the
+    ##          continuous part only and misses the point mass at 0 for
+    ##          1 < power < 2 (errors of 15-80 % for the rows with P(Y = 0) of
+    ##          6-8 %). hessian.Tweedie(expected = TRUE) includes it;
+    ##          test-Tweedie.R checks it via E[H] = -E[s s^T].
+    - hessian_expected_compare2numeric
+
+
+

@@ -60,6 +60,7 @@ Other continuous distributions:
 \code{\link[=SinhArcsinh]{SinhArcsinh()}},
 \code{\link[=StudentsT]{StudentsT()}},
 \code{\link[=Tukey]{Tukey()}},
+\code{\link[=TweedieX]{TweedieX()}},
 \code{\link[=Weibull]{Weibull()}}
 }
 \concept{continuous distributions}

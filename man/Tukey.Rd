@@ -61,6 +61,7 @@ Other continuous distributions:
 \code{\link[=RevWeibull]{RevWeibull()}},
 \code{\link[=SinhArcsinh]{SinhArcsinh()}},
 \code{\link[=StudentsT]{StudentsT()}},
+\code{\link[=TweedieX]{TweedieX()}},
 \code{\link[=Uniform]{Uniform()}},
 \code{\link[=Weibull]{Weibull()}}
 }
