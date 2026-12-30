@@ -37,6 +37,12 @@ test_that("fit_mle.RevWeibull works correctly", {
   expect_error(fit_mle(RevWeibull(), c(0, 0, 0)), regexp = "no applicable method")
 })
 
+## Support
+test_that("support.RevWeibull resturns correct results", {
+    mat <- cbind(min = rep(-Inf, length(dd)), max = dd$location)
+    expect_identical(support(dd), mat)
+})
+
 ## Testing correctness of dpq methods
 test_that("pdf.RevWeibull/log_pdf.RevWeibull returns correct values", {
   skip_if_not_installed("revdbayes")
@@ -54,7 +60,7 @@ test_that("pdf.RevWeibull/log_pdf.RevWeibull returns correct values", {
         info = "log_pdf.RevWeibull works as expected")
 })
 
-test_that("cdf.Normal returns correct values", {
+test_that("cdf.RevWeibull returns correct values", {
   skip_if_not_installed("revdbayes")
   fn <- function(x, d) {
       revdbayes::pgev(q     = x,
@@ -168,12 +174,6 @@ test_that("observed hessian for RevWeibull distribution return correct values", 
         info = "hessian for \"shape:scale\" returns incorrect values")
 })
 
-
-## Support
-test_that("support.RevWeibull resturns correct results", {
-    mat <- cbind(min = rep(-Inf, length(dd)), max = dd$location)
-    expect_identical(support(dd), mat)
-})
 
 ## Expected hessian not tested
 
