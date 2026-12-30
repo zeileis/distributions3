@@ -53,7 +53,17 @@ test_that("quantile.Erlang throws warning if p is out of range", {
   expect_warning(quantile(dd, 1 + 1e-10))
 })
 
-## currently no analytic solution for moments
+## Testing correctness of moments
+test_that("moments for Erlang distribution return correct values", {
+    expect_equal(mean(dd), dd$k / dd$lambda,
+        info = "mean.Erlang incorrect")
+    expect_equal(variance(dd), dd$k / dd$lambda^2, 
+        info = "variance.Erlang incorrect")
+    expect_equal(skewness(dd), 2 / sqrt(dd$k),
+        info = "skewness.Erlang incorrect")
+    expect_equal(kurtosis(dd), 6 / dd$k,
+        info = "kurtosis.Erlang incorrect")
+})
 
 ## Testing correctness of score
 test_that("score for Erlang distribution return correct values", {
