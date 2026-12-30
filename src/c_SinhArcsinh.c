@@ -328,6 +328,11 @@ SEXP c_qsinharcsinh(SEXP N, SEXP p, SEXP mu, SEXP sigma, SEXP nu, SEXP tau, SEXP
         if (p_i == 0.0) { rvalptr[i] = R_NegInf; continue; }
         if (p_i == 1.0) { rvalptr[i] = R_PosInf; continue; }
 
+        // Missing parameters
+        if (ISNAN(muptr[i * s_mu]) || ISNAN(sigmaptr[i * s_sigma]) || ISNAN(nuptr[i * s_nu]) || ISNAN(tauptr[i * s_tau])) {
+          rvalptr[i] = R_NaN; continue;
+        }
+
         // Calculating quantile from standard normal distribution
         r = Rf_qnorm5(p_i, 0.0, 1.0, 1, 0);
 
