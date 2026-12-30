@@ -62,6 +62,10 @@ test_that("TweedieX with power = 0 is equal to Normal(mu, sqrt(phi))", {
     expect_silent(x <- cdf(d0, xx0))
     expect_equal(x, cdf(x0, xx0))
 
+    ## Quantile function
+    expect_silent(x <- quantile(d0, pp))
+    expect_equal(x, quantile(x0, pp))
+
     ## Moments
     expect_silent(x <- mean(d0))
     expect_equal(x, mean(x0))
@@ -87,6 +91,10 @@ test_that("TweedieX with power = 1, phi = 1 is equal to Poisson(mu)", {
     expect_silent(x <- cdf(d1, xx1))
     expect_equal(x, cdf(x1, xx1))
 
+    ## Quantile function
+    expect_silent(x <- quantile(d1, pp))
+    expect_equal(x, quantile(x1, pp))
+
     ## Moments
     expect_silent(x <- mean(d1))
     expect_equal(x, mean(x1))
@@ -111,6 +119,10 @@ test_that("TweedieX with power = 2 is equal to Gamma(1/phi, 1/(mu * phi))", {
     ## cdf
     expect_silent(x <- cdf(d2, xx2))
     expect_equal(x, cdf(x2, xx2))
+
+    ## Quantile function
+    expect_silent(x <- quantile(d2, pp))
+    expect_equal(x, quantile(x2, pp))
 
     ## Moments
     expect_silent(x <- mean(d2))
