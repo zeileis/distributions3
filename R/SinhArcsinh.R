@@ -121,11 +121,13 @@ SinhArcsinh <- function(mu = 0, sigma = 1, nu = 1, tau = 1) {
   n <- c(mu = length(mu), sigma = length(sigma), nu = length(nu), tau = length(tau))
   stopifnot(
     "parameter lengths do not match (only scalars are allowed to be recycled)" =
-      all(n == n[[1L]]) || all(n == max(n) | n == 1L)
+      all(n == n[[1L]]) || all(n == max(n) | n == 1L),
+    "parameter 'sigma' must be in (0, Inf]" = all(sigma > 0, na.rm = TRUE),
+    "parameter 'nu' must be in (0, Inf]"    = all(nu > 0, na.rm = TRUE),
+    "parameter 'tau' must be in (0, Inf]"   = all(tau > 0, na.rm = TRUE)
   )
 
-  d <- data.frame(mu = as.double(mu), sigma = as.double(sigma),
-                  nu = as.double(nu), tau   = as.double(tau))
+  d <- data.frame(mu = mu, sigma = sigma, nu = nu, tau   = tau)
   class(d) <- c("SinhArcsinh", "distribution")
   d
 }
@@ -342,6 +344,7 @@ cdf.SinhArcsinh <- function(d, x, drop = TRUE, elementwise = NULL, cores = NULL,
 #' @export
 quantile.SinhArcsinh <- function(x, probs, drop = TRUE, elementwise = NULL, cores = NULL, ...) {
   check_dots_used()
+  if (!length(x)) return(numeric())
   FUN <- function(at, d) qsinharcsinh(p = at, mu = d$mu, sigma = d$sigma, nu = d$nu, tau = d$tau, cores = cores, ...)
   apply_dpqr(d = x, FUN = FUN, at = probs, type = "quantile", drop = drop, elementwise = elementwise)
 }
@@ -488,19 +491,11 @@ psinharcsinh <- function(q, mu = 0, sigma = 1, nu = 1, tau = 1, lower.tail = TRU
     "argument 'tau' taust be numeric" = is.numeric(tau)
   )
 
-  if (is.numeric(cores) && length(cores) > 0 && cores[[1L]] >= 1L) {
-    cores <- if (is.null(cores)) 1L else as.integer(cores)[[1L]]
-    ## Arguments are: n, q, mu, sigma, nu, tau, lowertail, logp, ncores
-    p <- .Call("c_psinharcsinh", max(nparam), as.double(q), as.double(mu),
-               as.double(sigma), as.double(nu), as.double(tau),
-               as.logical(lower.tail)[1L], as.logical(log.p)[1L], cores, PACKAGE = "distributions3")
-  } else {
-    z      <- (q - mu) / sigma
-    asinhz <- asinh(z)
-    p      <- pnorm(0.5 * (exp(tau * asinhz) - exp(-nu * asinhz)))
-    if (!lower.tail) p <- 1 - p
-    p <- if (log.p) log(p) else p
-  }
+  cores <- if (is.null(cores)) 1L else as.integer(cores)[[1L]]
+  ## Arguments are: n, q, mu, sigma, nu, tau, lowertail, logp, ncores
+  p <- .Call("c_psinharcsinh", max(nparam), as.double(q), as.double(mu),
+             as.double(sigma), as.double(nu), as.double(tau),
+             as.logical(lower.tail)[1L], as.logical(log.p)[1L], cores, PACKAGE = "distributions3")
   return(p)
 }
 
@@ -519,54 +514,10 @@ qsinharcsinh <- function(p, mu = 0, sigma = 1, nu = 1, tau = 1, lower.tail = TRU
     "argument 'tau' taust be numeric" = is.numeric(tau)
   )
 
-  if (is.numeric(cores) && length(cores) > 0 && cores[[1L]] >= 1L) {
-    cores <- if (is.null(cores)) 1L else as.integer(cores)[[1L]]
-    res <- .Call("c_qsinharcsinh", max(nparam), as.double(p), as.double(mu),
-                 as.double(sigma), as.double(nu), as.double(tau),
-                 as.logical(lower.tail)[1L], as.logical(log.p)[1L], cores, PACKAGE = "distributions3")
-  } else {
-    if (log.p)       p <- exp(p)
-    if (!lower.tail) p <- 1 - p
-
-    nmax  <- max(nparam)
-    p     <- rep(p,     length.out = nmax)
-    sigma <- rep(sigma, length.out = nmax)
-    mu    <- rep(mu,    length.out = nmax)
-    nu    <- rep(nu,    length.out = nmax)
-    tau   <- rep(tau,   length.out = nmax)
-
-    # Creating response vector. The qnorm call is used such that
-    # - res[i] where p[i] = 0 gets -Inf
-    # - res[i] where p[i] = 1 gets +Inf
-    # - res[i] where p[i] is outside [0, 1] gets NaN
-    res <- suppressWarnings(qnorm(p))
-    idx_valid <- which(is.finite(res))
-
-    fn1 <- function(x, mu, sigma, nu, tau) psinharcsinh(x, mu = mu, sigma = sigma, nu = nu, tau = tau, cores = cores)
-    fn2 <- function(x, mu, sigma, nu, tau, p) fn1(x, mu, sigma, nu, tau) - p
-
-    # Calculate quantile for valid probabilities (p \in (0, 1))
-    for (i in idx_valid) {
-      if (fn1(mu[i], mu[i], sigma[i], nu[i], tau[i]) < p[i]) {
-        interval <- c(mu[i], mu[i] + sigma[i])
-        j <- 2
-        while (fn1(interval[2], mu[i], sigma[i], nu[i], tau[i]) < p[i]) {
-          interval[2] <- mu[i] + j * sigma[i]
-          j <- j + 1
-        }
-      } else {
-        interval <- c(mu[i] - sigma[i], mu[i])
-        j <- 2
-        while (fn1(interval[1], mu[i], sigma[i], nu[i], tau[i]) > p[i]) {
-          interval[1] <- mu[i] - j * sigma[i]
-          j <- j + 1
-        }
-      }
-
-      res[i] <- uniroot(fn2, mu = mu[i], sigma = sigma[i], nu = nu[i], tau = tau[i], p = p[i],
-                        interval = interval)$root
-    }
-  }
+  cores <- if (is.null(cores)) 1L else as.integer(cores)[[1L]]
+  res <- .Call("c_qsinharcsinh", max(nparam), as.double(p), as.double(mu),
+               as.double(sigma), as.double(nu), as.double(tau),
+               as.logical(lower.tail)[1L], as.logical(log.p)[1L], cores, PACKAGE = "distributions3")
 
   return(res)
 }
@@ -575,8 +526,7 @@ qsinharcsinh <- function(p, mu = 0, sigma = 1, nu = 1, tau = 1, lower.tail = TRU
 #' @importFrom stats runif
 #' @export
 rsinharcsinh <- function(n, mu = 0, sigma = 1, nu = 1, tau = 1, cores = NULL) {
-  qsinharcsinh(runif(n), mu = mu[[1L]], sigma = sigma[[1L]],
-         nu = nu[[1L]], tau = tau[[1L]], cores = cores)
+  qsinharcsinh(runif(n), mu = mu, sigma = sigma, nu = nu, tau = tau, cores = cores)
 }
 
 
