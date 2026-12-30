@@ -604,8 +604,13 @@ test_that("[autotest_dpqr_defaults]: dpqr methods for GEV have correct arguments
     ## Skip if suggested package is missing
     skip_if_not_installed("revdbayes")
 
-    ## Helper function to get formals of S3 method
-    get_formals <- function(x) formals(getFromNamespace(x, ns = "distributions3"))
+    ## Helper function to get formals of S3 method. We allow for an additional
+    ## argument `cores` used by some distributions to control parallelization
+    get_formals <- function(x) {
+        res <- formals(getFromNamespace(x, ns = "distributions3"))
+        res$cores <- NULL
+        return(res)
+    }
 
     expect_identical(get_formals("pdf.GEV"),
         as.pairlist(alist(d =, x =, drop = TRUE, elementwise = NULL, ... =)),

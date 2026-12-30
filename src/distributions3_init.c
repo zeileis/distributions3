@@ -39,6 +39,12 @@ SEXP c_qtweediex(SEXP p, SEXP mu, SEXP phi, SEXP power, SEXP lower_tail, SEXP lo
 SEXP c_rtweediex(SEXP mu, SEXP phi, SEXP power);
 SEXP c_deriv_TweedieX(SEXP x_sexp, SEXP params_sexp, SEXP score_sexp, SEXP hessian_sexp, SEXP expected_sexp, SEXP ncores);
 
+/* d/p/q functions and score/hessian for the zero-adjusted negative binomial distribution */
+SEXP c_dzanegbin(SEXP x, SEXP mu, SEXP sigma, SEXP nu, SEXP give_log);
+SEXP c_pzanegbin(SEXP q, SEXP mu, SEXP sigma, SEXP nu, SEXP lower_tail, SEXP log_p);
+SEXP c_qzanegbin(SEXP p, SEXP mu, SEXP sigma, SEXP nu, SEXP lower_tail, SEXP log_p);
+SEXP c_deriv_ZANegativeBinomial(SEXP x_sexp, SEXP params_sexp, SEXP score_sexp, SEXP hessian_sexp, SEXP expected_sexp, SEXP ncores);
+
 static R_CallMethodDef CallEntries[] = {
   {"c_CRPS_numeric", (DL_FUNC) &c_CRPS_numeric, 5},
   {"c_moments_numeric", (DL_FUNC) &c_moments_numeric, 5},
@@ -50,11 +56,17 @@ static R_CallMethodDef CallEntries[] = {
   {"c_deriv_ZTPoisson", (DL_FUNC) &c_deriv_ZTPoisson, 6},
   {"c_deriv_HurdlePoisson", (DL_FUNC) &c_deriv_HurdlePoisson, 6},
   {"c_deriv_SinhArcsinh", (DL_FUNC) &c_deriv_SinhArcsinh, 6},
+
   {"c_dtweediex", (DL_FUNC) &c_dtweediex, 5},
   {"c_ptweediex", (DL_FUNC) &c_ptweediex, 6},
   {"c_qtweediex", (DL_FUNC) &c_qtweediex, 6},
   {"c_rtweediex", (DL_FUNC) &c_rtweediex, 3},
   {"c_deriv_TweedieX", (DL_FUNC) &c_deriv_TweedieX, 6},
+
+  {"c_dzanegbin", (DL_FUNC) &c_dzanegbin, 5},
+  {"c_pzanegbin", (DL_FUNC) &c_pzanegbin, 6},
+  {"c_qzanegbin", (DL_FUNC) &c_qzanegbin, 6},
+  {"c_deriv_ZANegativeBinomial", (DL_FUNC) &c_deriv_ZANegativeBinomial, 6},
   {NULL, NULL, 0}
 };
 

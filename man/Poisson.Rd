@@ -86,6 +86,7 @@ Other discrete distributions:
 \code{\link[=Multinomial]{Multinomial()}},
 \code{\link[=NegativeBinomial]{NegativeBinomial()}},
 \code{\link[=PoissonBinomial]{PoissonBinomial()}},
+\code{\link[=ZANegativeBinomial]{ZANegativeBinomial()}},
 \code{\link[=ZINegativeBinomial]{ZINegativeBinomial()}},
 \code{\link[=ZIPoisson]{ZIPoisson()}},
 \code{\link[=ZTNegativeBinomial]{ZTNegativeBinomial()}},

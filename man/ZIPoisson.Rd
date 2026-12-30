@@ -97,6 +97,7 @@ Other discrete distributions:
 \code{\link[=NegativeBinomial]{NegativeBinomial()}},
 \code{\link[=Poisson]{Poisson()}},
 \code{\link[=PoissonBinomial]{PoissonBinomial()}},
+\code{\link[=ZANegativeBinomial]{ZANegativeBinomial()}},
 \code{\link[=ZINegativeBinomial]{ZINegativeBinomial()}},
 \code{\link[=ZTNegativeBinomial]{ZTNegativeBinomial()}},
 \code{\link[=ZTPoisson]{ZTPoisson()}}
