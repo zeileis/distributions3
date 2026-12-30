@@ -1,0 +1,30 @@
+## Name of the distribution, also defines the name of the constructor function
+name: FisherF
+
+## Name of parameters and supported range/values. Parameters are zipped row
+## by row (equal lengths). df2 > 8 throughout so that all four moments exist;
+## rows 3 and 4 are non-central (lambda > 0).
+parameters:
+  valid:
+    df1:    [1, 2, 5, 10, 30]
+    df2:    [20, 15, 20, 30, 50]
+    lambda: [0, 0, 1, 2.5, 0]
+  invalid:
+    df1:    [-1, -1e-10, 0]
+    df2:    [-1, -1e-10, 0]
+    lambda: [-1, -1e-10]
+
+support:
+  lower: 0
+  upper: .inf
+
+distributiontype:
+  discrete: false
+  continuous: true
+
+tolerance:
+  mean: 1e-3
+  variance: 1e-2
+  skewness: 1e-1
+  kurtosis: 1e-1
+

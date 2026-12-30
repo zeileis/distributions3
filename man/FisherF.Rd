@@ -25,7 +25,47 @@ We recommend reading this documentation on
 \url{https://zeileis.github.io/distributions3/}, where the math
 will render with additional detail.
 
-TODO
+In the following, let \eqn{X} be a (non-central) F random variable with
+\code{df1} = \eqn{d_1}, \code{df2} = \eqn{d_2}, and non-centrality
+\code{lambda} = \eqn{\lambda}, i.e.,
+\eqn{X = (A / d_1) / (B / d_2)} with independent
+\eqn{A \sim \chi^2_{d_1}(\lambda)} and \eqn{B \sim \chi^2_{d_2}}.
+\code{lambda = 0} gives the central F distribution.
+
+\strong{Support}: \eqn{R^+}, the set of positive real numbers.
+
+\strong{Mean}:
+\deqn{
+    \frac{d_2 (d_1 + \lambda)}{d_1 (d_2 - 2)}
+  }{
+    d_2 (d_1 + \lambda) / (d_1 (d_2 - 2))
+  }
+for \eqn{d_2 > 2}, else \code{NaN}.
+
+\strong{Variance}:
+\deqn{
+    2 \left(\frac{d_2}{d_1}\right)^2
+    \frac{(d_1 + \lambda)^2 + (d_1 + 2 \lambda)(d_2 - 2)}{(d_2 - 2)^2 (d_2 - 4)}
+  }{
+    2 (d_2 / d_1)^2 ((d_1 + \lambda)^2 + (d_1 + 2 \lambda)(d_2 - 2)) / ((d_2 - 2)^2 (d_2 - 4))
+  }
+for \eqn{d_2 > 4}, else \code{NaN}.
+
+\strong{Skewness and (excess) kurtosis}: With \eqn{a_r = d_1 + r \lambda}
+and \eqn{g = d_2 - 2}, let
+\eqn{P = a_1^2 + a_2 g},
+\eqn{Q = 2 a_1^3 + 3 a_1 a_2 g + a_3 g^2}, and
+\eqn{R = 12 a_1^4 + (a_1^4 + 24 a_1^2 a_2) g + (2 a_1^2 a_2 + 16 a_1 a_3) g^2 + (a_2^2 + 4 a_4) g^3}.
+Then the variance above equals \eqn{2 d_2^2 P / (d_1^2 g^2 (d_2 - 4))} and
+\deqn{
+    \mathrm{skewness} = \frac{\sqrt{8 (d_2 - 4)} \, Q}{(d_2 - 6) P^{3/2}}, \qquad
+    \mathrm{kurtosis} = \frac{3 (d_2 - 4) R}{(d_2 - 6)(d_2 - 8) P^2} - 3
+  }{
+    skewness = sqrt(8 (d_2 - 4)) Q / ((d_2 - 6) P^(3/2)),
+    kurtosis = 3 (d_2 - 4) R / ((d_2 - 6)(d_2 - 8) P^2) - 3
+  }
+for \eqn{d_2 > 6} and \eqn{d_2 > 8}, respectively, else \code{NaN}.
+For \code{df2 = Inf} the moments of the limit \eqn{A / d_1} are returned.
 }
 \examples{
 
