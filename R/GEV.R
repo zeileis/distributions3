@@ -120,9 +120,6 @@ GEV <- function(mu = 0, sigma = 1, xi = 0) {
   d
 }
 
-# don't export
-g <- function(d, k) gamma(1 - k * d$xi)
-
 #' @importFrom rlang check_dots_used
 #' @export
 mean.GEV <- function(x, ...) {
@@ -141,7 +138,7 @@ mean.GEV <- function(x, ...) {
 
 #' @export
 variance.GEV <- function(x, ...) {
-  euler <- -digamma(1)
+  g <- function(d, k) gamma(1 - k * d$xi)
   rval <- ifelse(x$xi == 0,
     x$sigma^2 * pi^2 / 6,
     ifelse(x$xi < 1 / 2,
@@ -154,6 +151,7 @@ variance.GEV <- function(x, ...) {
 
 #' @export
 skewness.GEV <- function(x, ...) {
+  g <- function(d, k) gamma(1 - k * d$xi)
   rval <- ifelse(x$xi == 0,
     # no useful zeta fn without adding a dependency
     {
@@ -176,6 +174,7 @@ skewness.GEV <- function(x, ...) {
 
 #' @export
 kurtosis.GEV <- function(x, ...) {
+  g <- function(d, k) gamma(1 - k * d$xi)
   rval <- ifelse(x$xi == 0,
     12 / 5,
     ifelse(x$xi < 1 / 3,
