@@ -324,7 +324,9 @@ get_deriv_names <- function(p, which = NULL, expand = FALSE, check = TRUE) {
         tmp <- outer(p, p, paste, sep = ":")
         diag(tmp) <- p # Modifying diagonal
         args <- names <- tmp
-        names[lower.tri(names)] <- names[upper.tri(names)]
+        ## Lower triangle gets the names of the transposed (upper) entries;
+        ## names[upper.tri(names)] is in the wrong order for >= 4 parameters.
+        names[lower.tri(names)] <- t(names)[lower.tri(names)]
         structure(as.character(args), names = as.character(names))
     }
 
