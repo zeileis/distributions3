@@ -29,6 +29,9 @@ SEXP c_deriv_ZIPoisson(SEXP x_sexp, SEXP params_sexp, SEXP score_sexp, SEXP hess
 SEXP c_deriv_ZTPoisson(SEXP x_sexp, SEXP params_sexp, SEXP score_sexp, SEXP hessian_sexp, SEXP expected_sexp, SEXP ncores);
 SEXP c_deriv_HurdlePoisson(SEXP x_sexp, SEXP params_sexp, SEXP score_sexp, SEXP hessian_sexp, SEXP expected_sexp, SEXP ncores);
 
+/* score and hessian for SinhArcsinh */
+SEXP c_deriv_SinhArcsinh(SEXP x_sexp, SEXP params_sexp, SEXP score_sexp, SEXP hessian_sexp, SEXP expected_sexp, SEXP ncores);
+
 static R_CallMethodDef CallEntries[] = {
   {"c_CRPS_numeric", (DL_FUNC) &c_CRPS_numeric, 5},
   {"c_moments_numeric", (DL_FUNC) &c_moments_numeric, 5},
@@ -39,6 +42,7 @@ static R_CallMethodDef CallEntries[] = {
   {"c_deriv_ZIPoisson", (DL_FUNC) &c_deriv_ZIPoisson, 6},
   {"c_deriv_ZTPoisson", (DL_FUNC) &c_deriv_ZTPoisson, 6},
   {"c_deriv_HurdlePoisson", (DL_FUNC) &c_deriv_HurdlePoisson, 6},
+  {"c_deriv_SinhArcsinh", (DL_FUNC) &c_deriv_SinhArcsinh, 6},
   {NULL, NULL, 0}
 };
 
