@@ -1,0 +1,26 @@
+## Name of the distribution, also defines the name of the constructor function
+name: Tukey
+
+## Name of parameters and supported range/values. Parameters are zipped row
+## by row (equal lengths). stats::ptukey() requires nmeans >= 2, df >= 2,
+## and nranges >= 1. stats::qtukey() fails to converge for many combinations
+## at small probabilities (e.g., nmeans = 4, df = 100, nranges = 3 at
+## p = 0.001); the rows below are ones where it converges.
+parameters:
+  valid:
+    nmeans:  [2, 3, 10, 3, 2]
+    df:      [5, 10, 30, 10, 100]
+    nranges: [1, 1, 1, 2, 3]
+  invalid:
+    nmeans:  [-1, 0, 1]
+    df:      [-1, 0, 1]
+    nranges: [-1, 0]
+
+support:
+  lower: 0
+  upper: .inf
+
+distributiontype:
+  discrete: false
+  continuous: true
+

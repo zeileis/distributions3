@@ -1,89 +1,68 @@
+# -------------------------------------------------------
+# Checking Tukey distribution
+# -------------------------------------------------------
 
-test_that("Tukey default arguments", {
+if (interactive()) { library("distributions3"); library("testthat") }
+
+## distribution object and 'x' used for testing.
+## Length of 'dd' and 'xx' must be identical and > 1L
+dd <- Tukey(c(2, 3, 2), c(5, 10, 20), 1:3)
+xx <- 1:3                        # values for testing d/p, ....
+pp <- c(0.25, 0.5, 0.75)         # probabilities for testing quantile method
+stopifnot(length(dd) == length(xx), length(dd) == length(pp), is.null(names(dd)))
+
+## Default arguments
+test_that("testing that constructor function has correct arguments and defaults", {
   expect_identical(formals(Tukey),
     as.pairlist(alist(nmeans = numeric(), df = numeric(), nranges = numeric())))
 })
 
-test_that("print.Tukey works", {
-  expect_output(print(Tukey(1, 2, 2)), regexp = "Tukey")
+## Sufficient statistics
+test_that("suff_stat.Tukey works correctly", {
+  expect_error(suff_stat(dd, c(1:3)), regexp = "no applicable method")
 })
 
-test_that("random.Tukey work correctly", {
-  d <- Tukey(4, 16, 2)
-
-  expect_length(random(d), 1)
-  expect_length(random(d, 100), 100)
-  expect_length(random(d[-1], 1), 0)
-  expect_length(random(d, 0), 0)
-  expect_error(random(d, -2))
-
-  # consistent with base R, using the `length` as number of samples to draw
-  expect_length(random(d, c(1, 2, 3)), 3)
-  expect_length(random(d, cbind(1, 2, 3)), 3)
-  expect_length(random(d, rbind(1, 2, 3)), 3)
+## Fitting
+test_that("fit_mle.Tukey works correctly", {
+  expect_error(fit_mle(dd, c(1:3)), regexp = "no applicable method")
 })
 
-test_that("vectorization of a Tukey distribution work correctly", {
-  d <- Tukey(c(3L, 4L), 16L, 2L)
-  d1 <- d[1]
-  d2 <- d[2]
+## Testing correctness of dpq methods
+test_that("pdf.Tukey/log_pdf.Tukey returns correct values", {
+  expect_equal(pdf(dd, xx),
+        distributions3:::dtukey(xx, nmeans = dd$nmeans, df = dd$df, nranges = dd$nranges),
+        info = "pdf.Tukey not equal to dnorm()")
+  expect_equal(pdf(dd, xx, log = TRUE),
+        distributions3:::dtukey(xx, nmeans = dd$nmeans, df = dd$df, nranges = dd$nranges, log = TRUE),
+        info = "logarithm of pdf.Tukey not equal to distributions3:::dtukey(..., log = TRUE)")
+  expect_equal(log_pdf(dd, xx),
+        distributions3:::dtukey(xx, nmeans = dd$nmeans, df = dd$df, nranges = dd$nranges, log = TRUE),
+        info = "log_pdf.Tukey not equal to distributions3:::dtukey(..., log = TRUE)")
+})
 
-  ## cdf
-  expect_equal(cdf(d, 0.5), c(cdf(d1, 0.5), cdf(d2, 0.5)))
+test_that("cdf.Tukey returns correct values", {
+  expect_equal(cdf(dd, xx),
+        ptukey(q = xx, nmeans = dd$nmeans, df = dd$df, nranges = dd$nranges),
+        info = "cdf.Tukey not equal to stats::ptukey()")
+  expect_equal(cdf(dd, xx, log = TRUE),
+        ptukey(q = xx, nmeans = dd$nmeans, df = dd$df, nranges = dd$nranges, log = TRUE),
+        info = "logarithm of cdf.Tukey not equal to stats::ptukey(..., log = TRUE)")
+})
 
-  ## quantile
-  expect_equal(quantile(d, 0.5), c(quantile(d1, 0.5), quantile(d2, 0.5)))
-  expect_equal(quantile(d, c(0.5, 0.5)), c(quantile(d1, 0.5), quantile(d2, 0.5)))
-  expect_equal(
-    quantile(d, c(0.1, 0.5, 0.9)),
-    matrix(
-      rbind(quantile(d1, c(0.1, 0.5, 0.9)), quantile(d2, c(0.1, 0.5, 0.9))),
-      ncol = 3, dimnames = list(NULL, c("q_0.1", "q_0.5", "q_0.9"))
-    )
-  )
-
-  ## elementwise
-  expect_equal(
-    cdf(d, c(0.25, 0.75), elementwise = TRUE),
-    diag(cdf(d, c(0.25, 0.75), elementwise = FALSE))
-  )
-  expect_equal(
-    quantile(d, c(0.25, 0.75), elementwise = TRUE),
-    diag(quantile(d, c(0.25, 0.75), elementwise = FALSE))
-  )
-
-  ## support
-  expect_equal(
-    support(d),
-    matrix(
-      c(support(d1)[1], support(d2)[1], support(d1)[2], support(d2)[2]),
-      ncol = 2, dimnames = list(names(d), c("min", "max"))
-    )
-  )
-  expect_true(!any(is_discrete(d)))
-  expect_true(all(is_continuous(d)))
-  expect_true(is.numeric(support(d1)))
-  expect_true(is.numeric(support(d1, drop = FALSE)))
-  expect_null(dim(support(d1)))
-  expect_equal(dim(support(d1, drop = FALSE)), c(1L, 2L))
+test_that("quantile.Tukey returns correct values", {
+  expect_equal(quantile(dd, pp),
+        qtukey(p = pp, nmeans = dd$nmeans, df = dd$df, nranges = dd$nranges),
+        info = "quantile.Tukey not equal to stats::qtukey()")
 })
 test_that("quantile.Tukey throws warning if p is out of range", {
-  d <- Tukey(3, 5, 2)
-  expect_warning(quantile(d, -1e-10))
-  expect_warning(quantile(d, 1 + 1e-10))
+  expect_warning(quantile(dd, -1e-10))
+  expect_warning(quantile(dd, 1 + 1e-10))
 })
 
-test_that("named return values for Tukey distribution work correctly", {
-  d <- Tukey(c(3L, 4L), 16L, 2L)
-  names(d) <- LETTERS[1:length(d)]
 
-  expect_equal(names(cdf(d, 0.5)), LETTERS[1:length(d)])
-  expect_equal(names(cdf(d, c(0.5, 0.7))), LETTERS[1:length(d)])
-  expect_equal(rownames(cdf(d, c(0.5, 0.7, 0.9))), LETTERS[1:length(d)])
-  expect_equal(names(quantile(d, 0.5)), LETTERS[1:length(d)])
-  expect_equal(names(quantile(d, c(0.5, 0.7))), LETTERS[1:length(d)])
-  expect_equal(rownames(quantile(d, c(0.5, 0.7, 0.9))), LETTERS[1:length(d)])
-  expect_equal(names(support(d[1])), c("min", "max"))
-  expect_equal(colnames(support(d)), c("min", "max"))
-  expect_equal(rownames(support(d)), LETTERS[1:length(d)])
-})
+
+## Moments not yet implemented
+
+## Score and hessian not yet implemented
+
+
