@@ -519,6 +519,8 @@ qsinharcsinh <- function(p, mu = 0, sigma = 1, nu = 1, tau = 1, lower.tail = TRU
                as.double(sigma), as.double(nu), as.double(tau),
                as.logical(lower.tail)[1L], as.logical(log.p)[1L], cores, PACKAGE = "distributions3")
 
+  if (any(p < 0 | p > 1)) warning("NaNs produced")
+
   return(res)
 }
 
@@ -526,6 +528,14 @@ qsinharcsinh <- function(p, mu = 0, sigma = 1, nu = 1, tau = 1, lower.tail = TRU
 #' @importFrom stats runif
 #' @export
 rsinharcsinh <- function(n, mu = 0, sigma = 1, nu = 1, tau = 1, cores = NULL) {
+  n <- max_length(mu, sigma, nu, tau)
+
+  if (!all(n == 1L)) {
+    mu    <- rep_len(mu,    n)
+    sigma <- rep_len(sigma, n)
+    nu    <- rep_len(nu,    n)
+    tau   <- rep_len(tau,   n)
+  }
   qsinharcsinh(runif(n), mu = mu, sigma = sigma, nu = nu, tau = tau, cores = cores)
 }
 
@@ -624,165 +634,57 @@ hessian.SinhArcsinh <- function(d, x, which = NULL, drop = TRUE, expected = FALS
     params <- names(unclass(d))
     which  <- get_deriv_names(params, which = which, expand = TRUE)
 
-    ## pre-calculating a series of objects/vectores used multiple
-    ## times when calculating derivatives. Scoped by the 'hess' function!
-    z                 <- (x - d$mu) / d$sigma
-    asinhz            <- asinh(z)
-    exp_tauasinhz     <- exp(d$tau * asinhz)
-    exp_minusnuasinhz <- exp(-d$nu * asinhz)
+    ## Second derivatives of the log-density. With z = (x - mu) / sigma,
+    ## w = asinh(z), and s = sqrt(1 + z^2), the log-density is
+    ##   l = -log(sigma) - log(2 pi) / 2 + L(z),
+    ##   L(z) = -log(1 + z^2) / 2 + A(w),  A(w) = log(c) - r^2 / 2,
+    ## with r = (e^(tau w) - e^(-nu w)) / 2 and c = dr/dw. Scoped by 'hess'.
+    z     <- (x - d$mu) / d$sigma
+    w     <- asinh(z)
+    s2    <- 1 + z^2
+    s     <- sqrt(s2)
+    et    <- exp(d$tau * w)
+    en    <- exp(-d$nu * w)
+    nu    <- d$nu
+    tau   <- d$tau
+    sigma <- d$sigma
 
-    ## Performing a series of vector operations used multiple times below
-    z2                <- z^2
-    z2p1              <- z2 + 1
-    z2p1sqrtinv       <- 1 / sqrt(z2p1)
-    tau2              <- d$tau^2
-    nu2               <- d$nu^2
-    sigmainv          <- 1 / d$sigma
+    ## r and its w-derivatives (r_w = c, c_w = h, h_w = k)
+    r <- 0.5 * (et - en)
+    c <- 0.5 * (tau * et + nu * en)
+    h <- 0.5 * (tau^2 * et - nu^2 * en)
+    k <- 0.5 * (tau^3 * et + nu^3 * en)
 
-    r <- 0.5 * (exp_tauasinhz          - exp_minusnuasinhz)
-    c <- 0.5 * (exp_tauasinhz * d$tau  + exp_minusnuasinhz * d$nu)
-    h <- 0.5 * (exp_tauasinhz * tau2   - exp_minusnuasinhz * nu2)
+    ## First and second derivatives of A(w) and L(z)
+    A1 <- h / c - r * c
+    A2 <- k / c - (h / c)^2 - c^2 - r * h
+    L1 <- -z / s2 + A1 / s
+    L2 <- -(1 - z^2) / s2^2 + A2 / s2 - A1 * z / (s2 * s)
 
-    ## Partial derivatives used everywhere
-    dldr <- -r
-    dldc <- 1 / c
+    ## Derivatives of r and c with respect to nu and tau (at fixed w)
+    r_n  <-  0.5 * w * en;                  r_t  <- 0.5 * w * et
+    c_n  <-  0.5 * (1 - nu * w) * en;       c_t  <- 0.5 * (1 + tau * w) * et
+    r_nn <- -0.5 * w^2 * en;                r_tt <- 0.5 * w^2 * et
+    c_nn <-  0.5 * w * (nu * w - 2) * en;   c_tt <- 0.5 * w * (2 + tau * w) * et
+    c_nw <-  0.5 * nu * (nu * w - 2) * en;  c_tw <- 0.5 * tau * (2 + tau * w) * et
 
-    ## Corresponds to gamlss.dist::SHASH()$d2ldm2
-    hess_mu2 <- function(d, x) {
-      dldz   <- -z / z2p1
-      dcdz   <- h * z2p1sqrtinv
-      drdz   <- c * z2p1sqrtinv
-      dzdm   <- -sigmainv
-      dldm   <- sigmainv * z2p1sqrtinv * (-h / c + r * c + z * z2p1sqrtinv)
-      dldm   <- (dldr * drdz + dldc * dcdz + dldz) * dzdm
-      d2ldm2 <- -dldm * dldm
-      return(pmin(d2ldm2, -1e-15))
-    }
-
-    ## Corresponds to gamlss.dist::SHASH()$d2ldd2
-    hess_sigma2 <- function(d, x) {
-      dldz   <- -z / z2p1
-      dcdz   <- h * z2p1sqrtinv
-      drdz   <- c * z2p1sqrtinv
-      dzdd   <- -z * sigmainv
-      dldd   <- (dldr * drdz + dldc * dcdz + dldz) * dzdd - sigmainv
-      d2ldd2 <- -dldd * dldd
-      return(pmin(d2ldd2, -1e-15))
-    }
-
-    ## Corresponds to gamlss.dist::SHASH()$d2ldv2
-    hess_nu2 <- function(d, x) {
-      drdv   <- 0.5 * asinhz * exp_minusnuasinhz
-      dcdv   <- 0.5 * (1 - d$nu * asinhz) * exp_minusnuasinhz
-      dldv   <- dldr * drdv + dldc * dcdv
-      return(pmin(-dldv * dldv, -1e-15))
-    }
-
-    ## Corresponds to gamlss.dist::SHASH()$d2ldt2
-    hess_tau2 <- function(d, x) {
-      drdt   <- 0.5 * asinhz * exp_tauasinhz
-      dcdt   <- 0.5 * (1 + d$tau * asinhz) * exp_tauasinhz
-      dldt   <- dldr * drdt + dldc * dcdt
-      return(pmin(-dldt * dldt, -1e-15))
-    }
-
-    ## Corresponds to gamlss.dist::SHASH()$d2ldmdd
-    hess_mu_sigma <- function(d, x) {
-      dldz   <- -z / z2p1
-      dcdz   <- h * z2p1sqrtinv
-      drdz   <- c * z2p1sqrtinv
-      dzdm   <- -sigmainv
-      dldm   <- sigmainv * z2p1sqrtinv * (-h / c + r * c + z * z2p1sqrtinv)
-      dldm   <- (dldr * drdz + dldc * dcdz + dldz) * dzdm
-      dzdd   <- -z * sigmainv
-      dldd   <- (dldr * drdz + dldc * dcdz + dldz) *dzdd - sigmainv
-      return(-dldm * dldd)
-    }
-
-    ## Corresponds to gamlss.dist::SHASH()$d2ldmdv
-    hess_mu_nu <- function(d, x) {
-      dldz   <- -z / z2p1
-      dcdz   <- h * z2p1sqrtinv
-      drdz   <- c * z2p1sqrtinv
-      dzdm   <- -sigmainv
-      dldm   <- sigmainv * z2p1sqrtinv * (-h / c + r * c + z * z2p1sqrtinv)
-
-      drdv   <- 0.5 * asinhz * exp_minusnuasinhz
-      dcdv   <- 0.5 *(1 - d$nu * asinhz) * exp_minusnuasinhz
-      dldv   <- dldr * drdv + dldc * dcdv
-      return(-dldm * dldv)
-    }
-
-    ## Corresponds to gamlss.dist::SHASH()$d2ldmdt
-    hess_mu_tau <- function(d, x) {
-      dldz   <- -z / z2p1
-      dcdz   <- h * z2p1sqrtinv
-      drdz   <- c * z2p1sqrtinv
-      dzdm   <- -sigmainv
-      dldm   <- sigmainv * z2p1sqrtinv * (-h / c + r * c + z * z2p1sqrtinv)
-
-      dldm <- (dldr * drdz + dldc * dcdz + dldz) * dzdm
-      drdt <- 0.5 * asinhz * exp_tauasinhz
-      dcdt <- 0.5 * (1 + d$tau * asinhz) * exp_tauasinhz
-      dldt <- dldr * drdt + dldc * dcdt
-      return(-dldm * dldt)
-    }
-
-    ## Corresponds to gamlss.dist::SHASH()$d2ldddv
-    hess_sigma_nu <- function(d, x) {
-      dldz   <- -z / z2p1
-      dcdz   <- h * z2p1sqrtinv
-      drdz   <- c * z2p1sqrtinv
-
-      dzdd <- -z * sigmainv
-      dldd <- (dldr * drdz + dldc * dcdz + dldz) * dzdd - sigmainv
-      drdv <- 0.5 * asinhz * exp_minusnuasinhz
-      dcdv <- 0.5 * (1 - d$nu * asinhz) * exp_minusnuasinhz
-      dldv <- dldr * drdv + dldc * dcdv
-      return(-dldd * dldv)
-    }
-
-    ## Corresponds to gamlss.dist::SHASH()$d2ldddt
-    hess_sigma_tau <- function(d, x) {
-      dldz   <- -z / z2p1
-      dcdz   <- h * z2p1sqrtinv
-      drdz   <- c * z2p1sqrtinv
-
-      dzdd   <- -z * sigmainv
-      dldd   <- (dldr * drdz + dldc * dcdz + dldz) * dzdd - sigmainv
-
-      drdt   <- 0.5 * asinhz * exp_tauasinhz
-      dcdt   <- 0.5 * (1 + d$tau * asinhz) * exp_tauasinhz
-      dldt   <- dldr * drdt + dldc * dcdt
-      return(-dldd * dldt)
-    }
-
-    ## Corresponds to gamlss.dist::SHASH()$d2ldvdt
-    hess_nu_tau <- function(d, x) {
-      dldr   <- -r
-      drdv   <- 0.5 * asinhz * exp_minusnuasinhz
-      dcdv   <- 0.5 * (1 - d$nu * asinhz) * exp_minusnuasinhz
-
-      dldv   <- dldr * drdv + dldc * dcdv
-      drdt   <- 0.5 * asinhz * exp_tauasinhz
-      dcdt   <- 0.5 * (1 + d$tau * asinhz) * exp_tauasinhz
-      dldt   <- dldr * drdt + dldc * dcdt
-      return(-dldv * dldt)
-    }
+    ## d/dw of dA/dnu and dA/dtau (using r_nw = c_n, r_tw = c_t)
+    A_nw <- c_nw / c - c_n * h / c^2 - c * r_n - r * c_n
+    A_tw <- c_tw / c - c_t * h / c^2 - c * r_t - r * c_t
 
     ## compute hessian
     hess <- function(par, d, x) switch(par,
-          "mu"        = hess_mu2(d, x),
-          "mu:sigma"  = hess_mu_sigma(d, x),
-          "mu:tau"    = hess_mu_tau(d, x),
-          "mu:nu"     = hess_mu_nu(d, x),
-          "sigma"     = hess_sigma2(d, x),
-          "sigma:nu"  = hess_sigma_nu(d, x),
-          "sigma:tau" = hess_sigma_tau(d, x),
-          "nu"        = hess_nu2(d, x),
-          "nu:tau"    = hess_nu_tau(d, x),
-          "tau"       = hess_tau2(d, x),
-          stop("missing hess_*() function for ", par)  ## nocov
+          "mu"        = L2 / sigma^2,
+          "mu:sigma"  = (L1 + z * L2) / sigma^2,
+          "mu:nu"     = -A_nw / (s * sigma),
+          "mu:tau"    = -A_tw / (s * sigma),
+          "sigma"     = (1 + 2 * z * L1 + z^2 * L2) / sigma^2,
+          "sigma:nu"  = -z * A_nw / (s * sigma),
+          "sigma:tau" = -z * A_tw / (s * sigma),
+          "nu"        = c_nn / c - (c_n / c)^2 - r_n^2 - r * r_nn,
+          "nu:tau"    = -c_n * c_t / c^2 - r_n * r_t,
+          "tau"       = c_tt / c - (c_t / c)^2 - r_t^2 - r * r_tt,
+          stop("missing hessian for ", par)  ## nocov
     )
 
     ## Calculate derivatives, prepare return object
