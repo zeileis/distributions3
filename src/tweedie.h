@@ -1,8 +1,8 @@
 // Ensure the header file is only included once during compilation
 #pragma once
 
-/* Shared Tweedie kernels (implemented in c_Tweedie.c), used by the
- * d/p/q/r entry points (c_Tweedie.c) and by score/hessian (deriv_Tweedie.c).
+/* Shared Tweedie kernels (implemented in c_TweedieX.c), used by the
+ * d/p/q/r entry points (c_TweedieX.c) and by score/hessian (deriv_TweedieX.c).
  *
  * Parametrization: mean mu, dispersion phi > 0, power index p (p = 0 or
  * p >= 1), and mu > 0 unless p = 0.

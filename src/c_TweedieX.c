@@ -33,6 +33,7 @@
 #include <float.h>
 #include "tweedie.h"
 
+/* Define pi if not yet defined by Rmath.h */
 #ifndef M_PI
 #define M_PI 3.14159265358979323846
 #endif
@@ -76,7 +77,9 @@ static void tw_gk15(tw_vfun f, void *ctx, int nf, double a, double b, double *re
     int i, j;
 
     f(c, ctx, fc);
-    for (i = 0; i < nf; i++) { resk[i] = tw_wgk[7] * fc[i]; resg[i] = tw_wg[3] * fc[i]; }
+    for (i = 0; i < nf; i++) { 
+        resk[i] = tw_wgk[7] * fc[i]; resg[i] = tw_wg[3] * fc[i];
+    }
     for (j = 0; j < 7; j++) {
         double x = h * tw_xgk[j];
         f(c - x, ctx, f1);
@@ -184,10 +187,13 @@ int tw_valid(double mu, double phi, double power)
 
 void tw_theta_kappa(double mu, double power, double *theta, double *kappa)
 {
-    if (power == 0.0)      { *theta = mu;        *kappa = 0.5 * mu * mu; }
-    else if (power == 1.0) { *theta = log(mu);   *kappa = mu; }
-    else if (power == 2.0) { *theta = -1.0 / mu; *kappa = log(mu); }
-    else {
+    if (power == 0.0) {
+        *theta = mu;        *kappa = 0.5 * mu * mu;
+    } else if (power == 1.0) {
+        *theta = log(mu);   *kappa = mu;
+    } else if (power == 2.0) {
+        *theta = -1.0 / mu; *kappa = log(mu);
+    } else {
         *theta = pow(mu, 1.0 - power) / (1.0 - power);
         *kappa = pow(mu, 2.0 - power) / (2.0 - power);
     }
