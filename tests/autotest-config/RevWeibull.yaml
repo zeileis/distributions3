@@ -16,7 +16,7 @@ parameters:
     shape: [-10, -1e-10, 0]
 
 # support: The lower support is -.inf, but the upper support depends on/is
-# equal to the location parameter. TODO: Test in manual tests.
+# equal to the location parameter, tested in manual tests
 
 distributiontype:
   discrete: false
