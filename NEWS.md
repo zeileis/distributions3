@@ -1,5 +1,19 @@
 # distributions3 0.3.1.99
 
+
+- Extended methods for existing distributions, fixed bugs, and added
+  new distributions. For details, 
+  see [PR#162](https://github.com/zeileis/distributions3/pull/162).
+
+  Bugfixes: Beta (skewness), RevWeibull (mean, skewness),
+  FischerF (moments now return non-central moments),
+  Frechet (kurtosis), Gumbel (variance).
+
+  New: Tweedie distribution (`TweedieX`), zero-adjusted negative binomial
+  (`ZANegativeBinomial`), `SinhArcsinhR`/`SinhArcsinhR2` (matching
+  `gamlss.dist::SHASHo`, `gamlss.dist::SHASHo2`) alongside
+  existing `SinhArcsinh` (matching `gamlss.dist::SHASH`).
+
 - Revamped the `plot()` method for `distribution` objects (#77). Besides the
   pdf and cdf it can now also plot the `score` and `hessian` (new argument
   `which`, replacing `cdf = TRUE`; `p` and `len` are replaced by `plim` and
