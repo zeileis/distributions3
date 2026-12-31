@@ -450,25 +450,13 @@ dsinharcsinh <- function(x, mu = 0, sigma = 1, nu = 1, tau = 1, log = FALSE, cor
     "argument 'tau' taust be numeric" = is.numeric(tau)
   )
 
-  if (is.numeric(cores) && length(cores) > 0 && cores[[1L]] >= 1L) {
-    cores <- if (is.null(cores)) 1L else as.integer(cores)[[1L]]
-    ## Arguments are: n, x, mu, sigma, nu, tau, ret_log, ncores
-    loglik <- .Call("c_dsinharcsinh", max(nparam), as.double(x), as.double(mu),
-                    as.double(sigma), as.double(nu), as.double(tau),
-                    as.logical(log)[1L], cores, PACKAGE = "distributions3")
-  } else {
-    z                 <- (x - mu) / sigma
-    asinhz            <- asinh(z)
-    exp_tauasinhz     <- exp(tau * asinhz)
-    exp_minusnuasinhz <- exp(-nu * asinhz)
-
-    r <- 0.5 * (exp_tauasinhz - exp_minusnuasinhz)
-    c <- 0.5 * (tau * exp_tauasinhz + nu * exp_minusnuasinhz)
-
-    loglik <- -log(sigma) - 0.5 * log(2 * pi) - 0.5 * log(1 + z^2) + log(c) - 0.5 * (r^2)
-    loglik <- if (log) loglik else exp(loglik)
-  }
-  return(loglik)
+  cores <- if (is.null(cores)) 1L else as.integer(cores)[[1L]]
+  ## Arguments are: n, x, mu, sigma, nu, tau, ret_log, ncores
+  res <- .Call("c_dsinharcsinh", n = max(nparam), x = as.double(x),
+               mu = as.double(mu), sigma = as.double(sigma), nu = as.double(nu),
+               tau = as.double(tau), ret_log = as.logical(log)[1L],
+               cores = cores, PACKAGE = "distributions3")
+  return(res)
 }
 
 
@@ -493,10 +481,11 @@ psinharcsinh <- function(q, mu = 0, sigma = 1, nu = 1, tau = 1, lower.tail = TRU
 
   cores <- if (is.null(cores)) 1L else as.integer(cores)[[1L]]
   ## Arguments are: n, q, mu, sigma, nu, tau, lowertail, logp, ncores
-  p <- .Call("c_psinharcsinh", max(nparam), as.double(q), as.double(mu),
-             as.double(sigma), as.double(nu), as.double(tau),
-             as.logical(lower.tail)[1L], as.logical(log.p)[1L], cores, PACKAGE = "distributions3")
-  return(p)
+  res <- .Call("c_psinharcsinh", n = max(nparam), q = as.double(q),
+               mu = as.double(mu), sigma = as.double(sigma), nu = as.double(nu),
+               tau = as.double(tau), lowertail = as.logical(lower.tail)[1L],
+               logp = as.logical(log.p)[1L], cores = cores, PACKAGE = "distributions3")
+  return(res)
 }
 
 #' @rdname dsinharcsinh
@@ -515,9 +504,10 @@ qsinharcsinh <- function(p, mu = 0, sigma = 1, nu = 1, tau = 1, lower.tail = TRU
   )
 
   cores <- if (is.null(cores)) 1L else as.integer(cores)[[1L]]
-  res <- .Call("c_qsinharcsinh", max(nparam), as.double(p), as.double(mu),
-               as.double(sigma), as.double(nu), as.double(tau),
-               as.logical(lower.tail)[1L], as.logical(log.p)[1L], cores, PACKAGE = "distributions3")
+  res <- .Call("c_qsinharcsinh", n = max(nparam), p = as.double(p),
+               mu = as.double(mu), sigma = as.double(sigma), nu = as.double(nu),
+               tua = as.double(tau), lowertail = as.logical(lower.tail)[1L],
+               logp = as.logical(log.p)[1L], cores = cores, PACKAGE = "distributions3")
 
   if (any(p < 0 | p > 1)) warning("NaNs produced")
 
@@ -528,15 +518,9 @@ qsinharcsinh <- function(p, mu = 0, sigma = 1, nu = 1, tau = 1, lower.tail = TRU
 #' @importFrom stats runif
 #' @export
 rsinharcsinh <- function(n, mu = 0, sigma = 1, nu = 1, tau = 1, cores = NULL) {
-  n <- max_length(mu, sigma, nu, tau)
-
-  if (!all(n == 1L)) {
-    mu    <- rep_len(mu,    n)
-    sigma <- rep_len(sigma, n)
-    nu    <- rep_len(nu,    n)
-    tau   <- rep_len(tau,   n)
-  }
-  qsinharcsinh(runif(n), mu = mu, sigma = sigma, nu = nu, tau = tau, cores = cores)
+  if (length(n) > 1L) n <- length(n)
+  qsinharcsinh(runif(n), mu = rep_len(mu, n), sigma = rep_len(sigma, n),
+               nu = rep_len(nu, n), tau = rep_len(tau, n), cores = cores)
 }
 
 
@@ -559,12 +543,6 @@ score.SinhArcsinh <- function(d, x, which = NULL, drop = TRUE, ...) {
 #' @exportS3Method
 hessian.SinhArcsinh <- function(d, x, which = NULL, drop = TRUE, expected = FALSE, ...) {
   stopifnot("argument 'expected' must be TRUE or FALSE" = isTRUE(expected) || isFALSE(expected))
-  if (expected && (missing(x) || is.null(x))) x <- 0 # dummy
-
-  ## The expected Hessian has no closed form: numerical integration of the
-  ## observed Hessian (hessian.distribution), which itself uses the C code.
-  if (expected) return(NextMethod())
-
-  ## Calculating the observed Hessian via the deriv2 method (C code)
-  deriv2(d, x, which = which, order = 2L, drop = drop, expected = FALSE, ...)
+  if (expected && (missing(x) || is.null(x))) x <- 0 # dummy, not used
+  deriv2(d, x, which = which, order = 2L, drop = drop, expected = expected, ...)
 }

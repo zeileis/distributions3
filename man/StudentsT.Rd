@@ -137,6 +137,8 @@ Other continuous distributions:
 \code{\link[=Normal]{Normal()}},
 \code{\link[=RevWeibull]{RevWeibull()}},
 \code{\link[=SinhArcsinh]{SinhArcsinh()}},
+\code{\link[=SinhArcsinhR]{SinhArcsinhR()}},
+\code{\link[=SinhArcsinhR2]{SinhArcsinhR2()}},
 \code{\link[=Tukey]{Tukey()}},
 \code{\link[=TweedieX]{TweedieX()}},
 \code{\link[=Uniform]{Uniform()}},

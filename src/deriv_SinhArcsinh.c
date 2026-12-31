@@ -74,7 +74,7 @@ static inline ParameterFlags get_flags(SEXP x, bool hessian) {
     return req;
 }
 
-/* Score and (observed) Hessian of the SinhArcsinh distribution
+/* Score and (observed) Hessian of the SinhArcsinh distribution at one point
  *
  * With z = (x - mu) / sigma, w = asinh(z), and s = sqrt(1 + z^2) the
  * log-density is
@@ -87,10 +87,148 @@ static inline ParameterFlags get_flags(SEXP x, bool hessian) {
  * L'(z) and L''(z) (chain rule via z), derivatives with respect to nu
  * and tau from the explicit nu-/tau-derivatives of r and c (at fixed w).
  *
- * The expected Hessian has no closed form; it is computed in R via
- * numerical integration of the observed Hessian (hessian.distribution),
- * thus 'expected = TRUE' is not supported here.
+ * L'(z), L''(z) are written in terms of u = 1/s = 1/cosh(w) and v = z/s = tanh(w)
+ * so that nothing overflows for large |z| (z/s^2 = v u, 1/s^2 = u^2, z^2/s^2 = v^2):
+ *
+ *   L'  = u (A' - v),               z L'  = v (A' - v),
+ *   L'' = u^2 B,  B = v^2 - u^2 + A'' - A' v,   z L'' = v u B,   z^2 L'' = v^2 B.
+ *
+ * Inputs: w, u, v, et = e^(tau w), en = e^(-nu w), and the parameters.
+ * Only the elements flagged in 'req_scores' and 'req_hessian' are written
+ * to 'ds' (mu, sigma, nu, tau) and 'dh' (order as in ParameterFlags).
  */
+static inline void shash_point(double w, double u, double v, double et, double en,
+                               double sigma, double nu, double tau,
+                               ParameterFlags req_scores, ParameterFlags req_hessian,
+                               double *ds, double *dh) {
+
+    // r and its first w-derivative c = r_w
+    double r = 0.5 * (et - en);
+    double c = 0.5 * (tau * et + nu * en);
+
+    // --------------------------------------------------------------
+    // Quantities only required for some scores and hessian elements.
+    // Each block is only evaluated if one of the requested scores or
+    // hessian elements depends on it.
+    // --------------------------------------------------------------
+    double h = 0., A1 = 0., L1 = 0., zL1 = 0.;
+    double r_n = 0., c_n = 0., r_t = 0., c_t = 0.;
+
+    // Anything involving mu or sigma: h = c_w
+    if ((req_scores  & (PARAM_MU | PARAM_SIGMA)) ||
+        (req_hessian & (PARAM_MU_MU | PARAM_MU_SIGMA | PARAM_MU_NU | PARAM_MU_TAU |
+                        PARAM_SIGMA_SIGMA | PARAM_SIGMA_NU | PARAM_SIGMA_TAU))) {
+        h = 0.5 * (tau * tau * et - nu * nu * en);
+    }
+
+    // A'(w) = h / c - r c; required for L'(z) and L''(z)
+    if ((req_scores  & (PARAM_MU | PARAM_SIGMA)) ||
+        (req_hessian & (PARAM_MU_MU | PARAM_MU_SIGMA | PARAM_SIGMA_SIGMA))) {
+        A1 = h / c - r * c;
+    }
+
+    // L'(z) and z L'(z)
+    if ((req_scores  & (PARAM_MU | PARAM_SIGMA)) ||
+        (req_hessian & (PARAM_MU_SIGMA | PARAM_SIGMA_SIGMA))) {
+        L1  = u * (A1 - v);
+        zL1 = v * (A1 - v);
+    }
+
+    // Derivatives of r and c with respect to nu (at fixed w)
+    if ((req_scores  & PARAM_NU) ||
+        (req_hessian & (PARAM_MU_NU | PARAM_SIGMA_NU | PARAM_NU_NU | PARAM_NU_TAU))) {
+        r_n = 0.5 * w * en;
+        c_n = 0.5 * (1. - nu * w) * en;
+    }
+
+    // Derivatives of r and c with respect to tau (at fixed w)
+    if ((req_scores  & PARAM_TAU) ||
+        (req_hessian & (PARAM_MU_TAU | PARAM_SIGMA_TAU | PARAM_TAU_TAU | PARAM_NU_TAU))) {
+        r_t = 0.5 * w * et;
+        c_t = 0.5 * (1. + tau * w) * et;
+    }
+
+    // --------------------------------------------------------------
+    // Scores
+    // --------------------------------------------------------------
+    if (req_scores & PARAM_MU)    ds[0] = -L1 / sigma;
+    if (req_scores & PARAM_SIGMA) ds[1] = -(1. + zL1) / sigma;
+    if (req_scores & PARAM_NU)    ds[2] = c_n / c - r * r_n;
+    if (req_scores & PARAM_TAU)   ds[3] = c_t / c - r * r_t;
+
+    // Nothing else to do if no hessian is requested
+    if (req_hessian == PARAM_NONE) return;
+
+    // --------------------------------------------------------------
+    // Hessian
+    // --------------------------------------------------------------
+    double B = 0., A_nw = 0., A_tw = 0.;
+
+    // B = L''(z) / u^2, via A''(w) with h_w = k
+    if (req_hessian & (PARAM_MU_MU | PARAM_MU_SIGMA | PARAM_SIGMA_SIGMA)) {
+        double k  = 0.5 * (tau * tau * tau * et + nu * nu * nu * en);
+        double A2 = k / c - (h / c) * (h / c) - c * c - r * h;
+        B = v * v - u * u + A2 - A1 * v;
+    }
+
+    // d/dw of dA/dnu (using r_nw = c_n)
+    if (req_hessian & (PARAM_MU_NU | PARAM_SIGMA_NU)) {
+        double c_nw = 0.5 * nu * (nu * w - 2.) * en;
+        A_nw = c_nw / c - c_n * h / (c * c) - c * r_n - r * c_n;
+    }
+
+    // d/dw of dA/dtau (using r_tw = c_t)
+    if (req_hessian & (PARAM_MU_TAU | PARAM_SIGMA_TAU)) {
+        double c_tw = 0.5 * tau * (2. + tau * w) * et;
+        A_tw = c_tw / c - c_t * h / (c * c) - c * r_t - r * c_t;
+    }
+
+    double s2inv = 1. / (sigma * sigma);
+    if (req_hessian & PARAM_MU_MU)       dh[0] = u * u * B * s2inv;
+    if (req_hessian & PARAM_MU_SIGMA)    dh[1] = (L1 + v * u * B) * s2inv;
+    if (req_hessian & PARAM_MU_NU)       dh[2] = -A_nw * u / sigma;
+    if (req_hessian & PARAM_MU_TAU)      dh[3] = -A_tw * u / sigma;
+    if (req_hessian & PARAM_SIGMA_SIGMA) dh[4] = (1. + 2. * zL1 + v * v * B) * s2inv;
+    if (req_hessian & PARAM_SIGMA_NU)    dh[5] = -v * A_nw / sigma;
+    if (req_hessian & PARAM_SIGMA_TAU)   dh[6] = -v * A_tw / sigma;
+    if (req_hessian & PARAM_NU_TAU)      dh[8] = -c_n * c_t / (c * c) - r_n * r_t;
+
+    // Second derivatives of r and c with respect to nu
+    if (req_hessian & PARAM_NU_NU) {
+        double r_nn = -0.5 * w * w * en;
+        double c_nn =  0.5 * w * (nu * w - 2.) * en;
+        dh[7] = c_nn / c - (c_n / c) * (c_n / c) - r_n * r_n - r * r_nn;
+    }
+
+    // Second derivatives of r and c with respect to tau
+    if (req_hessian & PARAM_TAU_TAU) {
+        double r_tt = 0.5 * w * w * et;
+        double c_tt = 0.5 * w * (2. + tau * w) * et;
+        dh[9] = c_tt / c - (c_t / c) * (c_t / c) - r_t * r_t - r * r_tt;
+    }
+}
+
+/* Score and (observed or expected) Hessian of the SinhArcsinh distribution
+ *
+ * Expected Hessian: R = r(w) = (e^(tau w) - e^(-nu w)) / 2 is standard normal
+ * and increasing in w (dr/dw = c > 0), so E[H] is the integral of
+ * H(w) phi(r(w)) c(w) over w, independent of x and mu (H depends on x
+ * only through w; sigma enters as a factor). It is computed by the
+ * trapezoid rule on the grid w_j = j h, from r(w) = -SHASH_RMAX to
+ * r(w) = SHASH_RMAX (|w| <= log(2 SHASH_RMAX + 1) / nu or / tau).
+ * The integrand is analytic in a strip around the real axis; its half-width
+ * d is limited by the poles of 1/(1 + z^2) at w = +-i pi / 2 and by the
+ * growth of phi(r(w)), which loses its decay at Im(w) = pi / (4 max(nu, tau)).
+ * The error decays like exp(-2 pi d / h); with h = d / SHASH_KAPPA it is
+ * below 1.1e-14 (relative to sqrt(|E_ii E_jj|)) for nu, tau in [0.02, 100]
+ * (checked against a reference with h = d / 16 and range 30). The number of
+ * nodes is about 26 (1 + max(nu, tau) / min(nu, tau)), i.e. 53 for nu = tau,
+ * growing with the ratio; more than SHASH_MAXNODES nodes give NaN with a warning.
+ */
+#define SHASH_RMAX     8.5
+#define SHASH_KAPPA    7.0
+#define SHASH_MAXNODES 1e6
+
 SEXP c_deriv_SinhArcsinh(SEXP x_sexp, SEXP params_sexp, SEXP score_sexp, SEXP hessian_sexp, SEXP expected_sexp, SEXP ncores) {
 
     #if _OPENMP
@@ -104,12 +242,7 @@ SEXP c_deriv_SinhArcsinh(SEXP x_sexp, SEXP params_sexp, SEXP score_sexp, SEXP he
     // to see what needs to be calculated.
     ParameterFlags req_scores  = get_flags(score_sexp, false);
     ParameterFlags req_hessian = get_flags(hessian_sexp, true);
-
-    // Expected hessian? Not available in closed form (see above)
     bool expected = LOGICAL(expected_sexp)[0];
-    if (expected && req_hessian != PARAM_NONE) {
-        Rf_error("[C] expected hessian not available for SinhArcsinh in C, use hessian(..., expected = TRUE)");
-    }
 
     // Setup Input Parameters (pointers + strides) for all parameters of the distribution.
     InputVector x_vec     = make_input_var(x_sexp, NULL, N);
@@ -118,42 +251,32 @@ SEXP c_deriv_SinhArcsinh(SEXP x_sexp, SEXP params_sexp, SEXP score_sexp, SEXP he
     InputVector nu_vec    = make_input_var(params_sexp, "nu",    N);
     InputVector tau_vec   = make_input_var(params_sexp, "tau",   N);
 
-    // Initialize double pointer for the corresponding `score_sexp` list
-    // element to be modified and returned to R (NULL if not requested).
-    double* s_mu    = NULL;
-    double* s_sigma = NULL;
-    double* s_nu    = NULL;
-    double* s_tau   = NULL;
-    if (req_scores & PARAM_MU)    s_mu    = getListElement(score_sexp, "mu");
-    if (req_scores & PARAM_SIGMA) s_sigma = getListElement(score_sexp, "sigma");
-    if (req_scores & PARAM_NU)    s_nu    = getListElement(score_sexp, "nu");
-    if (req_scores & PARAM_TAU)   s_tau   = getListElement(score_sexp, "tau");
+    // Output pointers for the corresponding `score_sexp` and `hessian_sexp`
+    // list elements (NULL if not requested), order as in ParameterFlags.
+    double* s_out[4] = {NULL, NULL, NULL, NULL};
+    if (req_scores & PARAM_MU)    s_out[0] = getListElement(score_sexp, "mu");
+    if (req_scores & PARAM_SIGMA) s_out[1] = getListElement(score_sexp, "sigma");
+    if (req_scores & PARAM_NU)    s_out[2] = getListElement(score_sexp, "nu");
+    if (req_scores & PARAM_TAU)   s_out[3] = getListElement(score_sexp, "tau");
 
-    // As for score: Initialize double pointer for required hessian elements
-    double* h_mu_mu       = NULL;
-    double* h_mu_sigma    = NULL;
-    double* h_mu_nu       = NULL;
-    double* h_mu_tau      = NULL;
-    double* h_sigma_sigma = NULL;
-    double* h_sigma_nu    = NULL;
-    double* h_sigma_tau   = NULL;
-    double* h_nu_nu       = NULL;
-    double* h_nu_tau      = NULL;
-    double* h_tau_tau     = NULL;
-    if (req_hessian & PARAM_MU_MU)       h_mu_mu       = getListElement(hessian_sexp, "mu");
-    if (req_hessian & PARAM_MU_SIGMA)    h_mu_sigma    = getListElement(hessian_sexp, "mu:sigma");
-    if (req_hessian & PARAM_MU_NU)       h_mu_nu       = getListElement(hessian_sexp, "mu:nu");
-    if (req_hessian & PARAM_MU_TAU)      h_mu_tau      = getListElement(hessian_sexp, "mu:tau");
-    if (req_hessian & PARAM_SIGMA_SIGMA) h_sigma_sigma = getListElement(hessian_sexp, "sigma");
-    if (req_hessian & PARAM_SIGMA_NU)    h_sigma_nu    = getListElement(hessian_sexp, "sigma:nu");
-    if (req_hessian & PARAM_SIGMA_TAU)   h_sigma_tau   = getListElement(hessian_sexp, "sigma:tau");
-    if (req_hessian & PARAM_NU_NU)       h_nu_nu       = getListElement(hessian_sexp, "nu");
-    if (req_hessian & PARAM_NU_TAU)      h_nu_tau      = getListElement(hessian_sexp, "nu:tau");
-    if (req_hessian & PARAM_TAU_TAU)     h_tau_tau     = getListElement(hessian_sexp, "tau");
+    double* h_out[10] = {NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL};
+    if (req_hessian & PARAM_MU_MU)       h_out[0] = getListElement(hessian_sexp, "mu");
+    if (req_hessian & PARAM_MU_SIGMA)    h_out[1] = getListElement(hessian_sexp, "mu:sigma");
+    if (req_hessian & PARAM_MU_NU)       h_out[2] = getListElement(hessian_sexp, "mu:nu");
+    if (req_hessian & PARAM_MU_TAU)      h_out[3] = getListElement(hessian_sexp, "mu:tau");
+    if (req_hessian & PARAM_SIGMA_SIGMA) h_out[4] = getListElement(hessian_sexp, "sigma");
+    if (req_hessian & PARAM_SIGMA_NU)    h_out[5] = getListElement(hessian_sexp, "sigma:nu");
+    if (req_hessian & PARAM_SIGMA_TAU)   h_out[6] = getListElement(hessian_sexp, "sigma:tau");
+    if (req_hessian & PARAM_NU_NU)       h_out[7] = getListElement(hessian_sexp, "nu");
+    if (req_hessian & PARAM_NU_TAU)      h_out[8] = getListElement(hessian_sexp, "nu:tau");
+    if (req_hessian & PARAM_TAU_TAU)     h_out[9] = getListElement(hessian_sexp, "tau");
 
-    // Main loop
+    // Number of expected hessians not computed (too many nodes)
+    int n_toomany = 0;
+
+    // Main loop (the expected hessian is much more work per element)
     #if _OPENMP
-    #pragma omp parallel for num_threads(nthreads) if (N > 20000)
+    #pragma omp parallel for num_threads(nthreads) schedule(dynamic, 64) reduction(+:n_toomany) if (expected ? N > 64 : N > 20000)
     #endif
     for (int i = 0; i < N; i++) {
         // Extracting numeric elements
@@ -163,139 +286,70 @@ SEXP c_deriv_SinhArcsinh(SEXP x_sexp, SEXP params_sexp, SEXP score_sexp, SEXP he
         double nu    = get_val(&nu_vec, i);
         double tau   = get_val(&tau_vec, i);
 
-        // Missing or non-finite x, missing parameters, or parameters outside
-        // the parameter space: store NaN and continue
-        if (!R_FINITE(x) || ISNAN(mu) || ISNAN(sigma) || ISNAN(nu) || ISNAN(tau) ||
-            sigma <= 0 || nu <= 0 || tau <= 0) {
-            if (req_scores & PARAM_MU)           s_mu[i]          = R_NaN;
-            if (req_scores & PARAM_SIGMA)        s_sigma[i]       = R_NaN;
-            if (req_scores & PARAM_NU)           s_nu[i]          = R_NaN;
-            if (req_scores & PARAM_TAU)          s_tau[i]         = R_NaN;
-            if (req_hessian & PARAM_MU_MU)       h_mu_mu[i]       = R_NaN;
-            if (req_hessian & PARAM_MU_SIGMA)    h_mu_sigma[i]    = R_NaN;
-            if (req_hessian & PARAM_MU_NU)       h_mu_nu[i]       = R_NaN;
-            if (req_hessian & PARAM_MU_TAU)      h_mu_tau[i]      = R_NaN;
-            if (req_hessian & PARAM_SIGMA_SIGMA) h_sigma_sigma[i] = R_NaN;
-            if (req_hessian & PARAM_SIGMA_NU)    h_sigma_nu[i]    = R_NaN;
-            if (req_hessian & PARAM_SIGMA_TAU)   h_sigma_tau[i]   = R_NaN;
-            if (req_hessian & PARAM_NU_NU)       h_nu_nu[i]       = R_NaN;
-            if (req_hessian & PARAM_NU_TAU)      h_nu_tau[i]      = R_NaN;
-            if (req_hessian & PARAM_TAU_TAU)     h_tau_tau[i]     = R_NaN;
-            continue;
+        // Missing parameters or parameters outside the parameter space;
+        // non-finite x only matters for scores and the observed hessian.
+        bool bad_par = ISNAN(mu) || ISNAN(sigma) || ISNAN(nu) || ISNAN(tau) ||
+                       sigma <= 0 || nu <= 0 || tau <= 0;
+        bool bad_x   = bad_par || !R_FINITE(x);
+
+        double ds[4]  = {0., 0., 0., 0.};
+        double dh[10] = {0., 0., 0., 0., 0., 0., 0., 0., 0., 0.};
+
+        // ----------------------------------------------------------
+        // Scores (and observed hessian) at x
+        // ----------------------------------------------------------
+        if (!bad_x && (req_scores || (!expected && req_hessian))) {
+            double z  = (x - mu) / sigma;
+            double w  = asinh(z);
+            double s  = hypot(1., z);
+            shash_point(w, 1. / s, z / s, exp(tau * w), exp(-nu * w), sigma, nu, tau,
+                        req_scores, expected ? PARAM_NONE : req_hessian, ds, dh);
         }
 
-        // --------------------------------------------------------------
-        // Quantities required for all scores and hessian elements
-        // --------------------------------------------------------------
-        double z  = (x - mu) / sigma;
-        double w  = asinh(z);
-        double et = exp(tau * w);
-        double en = exp(-nu * w);
-
-        // r and its first w-derivative c = r_w
-        double r = 0.5 * (et - en);
-        double c = 0.5 * (tau * et + nu * en);
-
-        // --------------------------------------------------------------
-        // Quantities only required for some scores and hessian elements.
-        // Each block is only evaluated if one of the requested scores or
-        // hessian elements depends on it.
-        // --------------------------------------------------------------
-        double s2 = 0., s = 0., h = 0., A1 = 0., L1 = 0.;
-        double r_n = 0., c_n = 0., r_t = 0., c_t = 0.;
-
-        // Anything involving mu or sigma: s = sqrt(1 + z^2) and h = c_w
-        if ((req_scores  & (PARAM_MU | PARAM_SIGMA)) ||
-            (req_hessian & (PARAM_MU_MU | PARAM_MU_SIGMA | PARAM_MU_NU | PARAM_MU_TAU |
-                            PARAM_SIGMA_SIGMA | PARAM_SIGMA_NU | PARAM_SIGMA_TAU))) {
-            s2 = 1. + z * z;
-            s  = sqrt(s2);
-            h  = 0.5 * (tau * tau * et - nu * nu * en);
+        if (req_scores) {
+            for (int k = 0; k < 4; k++) if (s_out[k]) s_out[k][i] = bad_x ? R_NaN : ds[k];
         }
-
-        // First derivative of A(w); required for L'(z) and L''(z)
-        if ((req_scores  & (PARAM_MU | PARAM_SIGMA)) ||
-            (req_hessian & (PARAM_MU_MU | PARAM_MU_SIGMA | PARAM_SIGMA_SIGMA))) {
-            A1 = h / c - r * c;
-        }
-
-        // First derivative of L(z)
-        if ((req_scores  & (PARAM_MU | PARAM_SIGMA)) ||
-            (req_hessian & (PARAM_MU_SIGMA | PARAM_SIGMA_SIGMA))) {
-            L1 = -z / s2 + A1 / s;
-        }
-
-        // Derivatives of r and c with respect to nu (at fixed w)
-        if ((req_scores  & PARAM_NU) ||
-            (req_hessian & (PARAM_MU_NU | PARAM_SIGMA_NU | PARAM_NU_NU | PARAM_NU_TAU))) {
-            r_n = 0.5 * w * en;
-            c_n = 0.5 * (1. - nu * w) * en;
-        }
-
-        // Derivatives of r and c with respect to tau (at fixed w)
-        if ((req_scores  & PARAM_TAU) ||
-            (req_hessian & (PARAM_MU_TAU | PARAM_SIGMA_TAU | PARAM_TAU_TAU | PARAM_NU_TAU))) {
-            r_t = 0.5 * w * et;
-            c_t = 0.5 * (1. + tau * w) * et;
-        }
-
-        // --------------------------------------------------------------
-        // Scores
-        // --------------------------------------------------------------
-        if (req_scores & PARAM_MU)    s_mu[i]    = -L1 / sigma;
-        if (req_scores & PARAM_SIGMA) s_sigma[i] = -(1. + z * L1) / sigma;
-        if (req_scores & PARAM_NU)    s_nu[i]    = c_n / c - r * r_n;
-        if (req_scores & PARAM_TAU)   s_tau[i]   = c_t / c - r * r_t;
 
         // Nothing else to do if no hessian is requested
         if (req_hessian == PARAM_NONE) continue;
 
-        // --------------------------------------------------------------
-        // Hessian
-        // --------------------------------------------------------------
-        double L2 = 0., A_nw = 0., A_tw = 0.;
-
-        // Second derivative of L(z), via A''(w) with h_w = k
-        if (req_hessian & (PARAM_MU_MU | PARAM_MU_SIGMA | PARAM_SIGMA_SIGMA)) {
-            double k  = 0.5 * (tau * tau * tau * et + nu * nu * nu * en);
-            double A2 = k / c - (h / c) * (h / c) - c * c - r * h;
-            L2 = -(1. - z * z) / (s2 * s2) + A2 / s2 - A1 * z / (s2 * s);
+        // ----------------------------------------------------------
+        // Expected hessian: trapezoid rule over w (see above)
+        // ----------------------------------------------------------
+        bool bad = expected ? (bad_par || !R_FINITE(mu) || !R_FINITE(sigma) || !R_FINITE(nu) || !R_FINITE(tau))
+                            : bad_x;
+        if (!bad && expected) {
+            double d    = fmin(M_PI_2, M_PI / (4. * fmax(nu, tau)));
+            double hw   = d / SHASH_KAPPA;
+            double W    = log(2. * SHASH_RMAX + 1.);
+            double Klo  = ceil(W / nu / hw);
+            double Khi  = ceil(W / tau / hw);
+            if (Klo + Khi + 1. > SHASH_MAXNODES) {
+                n_toomany++;
+                bad = true;
+            } else {
+                double dk[10];
+                double dummy[4];
+                for (long j = -(long)Klo; j <= (long)Khi; j++) {
+                    double w  = j * hw;
+                    double et = exp(tau * w);
+                    double en = exp(-nu * w);
+                    double r  = 0.5 * (et - en);
+                    double wt = hw * dnorm(r, 0., 1., 0) * 0.5 * (tau * et + nu * en);
+                    if (wt == 0.) continue;
+                    shash_point(w, 1. / cosh(w), tanh(w), et, en, sigma, nu, tau,
+                                PARAM_NONE, req_hessian, dummy, dk);
+                    for (int k = 0; k < 10; k++) if (h_out[k]) dh[k] += wt * dk[k];
+                }
+            }
         }
 
-        // d/dw of dA/dnu (using r_nw = c_n)
-        if (req_hessian & (PARAM_MU_NU | PARAM_SIGMA_NU)) {
-            double c_nw = 0.5 * nu * (nu * w - 2.) * en;
-            A_nw = c_nw / c - c_n * h / (c * c) - c * r_n - r * c_n;
-        }
+        for (int k = 0; k < 10; k++) if (h_out[k]) h_out[k][i] = bad ? R_NaN : dh[k];
+    }
 
-        // d/dw of dA/dtau (using r_tw = c_t)
-        if (req_hessian & (PARAM_MU_TAU | PARAM_SIGMA_TAU)) {
-            double c_tw = 0.5 * tau * (2. + tau * w) * et;
-            A_tw = c_tw / c - c_t * h / (c * c) - c * r_t - r * c_t;
-        }
-
-        if (req_hessian & PARAM_MU_MU)       h_mu_mu[i]       = L2 / (sigma * sigma);
-        if (req_hessian & PARAM_MU_SIGMA)    h_mu_sigma[i]    = (L1 + z * L2) / (sigma * sigma);
-        if (req_hessian & PARAM_MU_NU)       h_mu_nu[i]       = -A_nw / (s * sigma);
-        if (req_hessian & PARAM_MU_TAU)      h_mu_tau[i]      = -A_tw / (s * sigma);
-        if (req_hessian & PARAM_SIGMA_SIGMA) h_sigma_sigma[i] = (1. + 2. * z * L1 + z * z * L2) / (sigma * sigma);
-        if (req_hessian & PARAM_SIGMA_NU)    h_sigma_nu[i]    = -z * A_nw / (s * sigma);
-        if (req_hessian & PARAM_SIGMA_TAU)   h_sigma_tau[i]   = -z * A_tw / (s * sigma);
-        if (req_hessian & PARAM_NU_TAU)      h_nu_tau[i]      = -c_n * c_t / (c * c) - r_n * r_t;
-
-        // Second derivatives of r and c with respect to nu
-        if (req_hessian & PARAM_NU_NU) {
-            double r_nn = -0.5 * w * w * en;
-            double c_nn =  0.5 * w * (nu * w - 2.) * en;
-            h_nu_nu[i]  = c_nn / c - (c_n / c) * (c_n / c) - r_n * r_n - r * r_nn;
-        }
-
-        // Second derivatives of r and c with respect to tau
-        if (req_hessian & PARAM_TAU_TAU) {
-            double r_tt = 0.5 * w * w * et;
-            double c_tt = 0.5 * w * (2. + tau * w) * et;
-            h_tau_tau[i] = c_tt / c - (c_t / c) * (c_t / c) - r_t * r_t - r * r_tt;
-        }
+    if (n_toomany > 0) {
+        Rf_warning("expected hessian of SinhArcsinh not computed for %d element(s) (NaN): "
+                   "nu and tau too extreme (more than %.0f integration nodes)", n_toomany, SHASH_MAXNODES);
     }
 
     return R_NilValue;
