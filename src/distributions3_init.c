@@ -32,6 +32,15 @@ SEXP c_deriv_HurdlePoisson(SEXP x_sexp, SEXP params_sexp, SEXP score_sexp, SEXP 
 /* score and hessian for SinhArcsinh */
 SEXP c_deriv_SinhArcsinh(SEXP x_sexp, SEXP params_sexp, SEXP score_sexp, SEXP hessian_sexp, SEXP expected_sexp, SEXP ncores);
 
+/* d/p/q for SinhArcsinhR and SinhArcsinhR2 (SHASHo parametrization) */
+SEXP c_dsinharcsinhr(SEXP x, SEXP mu, SEXP sigma, SEXP nu, SEXP tau, SEXP ret_log, SEXP ncores);
+SEXP c_psinharcsinhr(SEXP q, SEXP mu, SEXP sigma, SEXP nu, SEXP tau, SEXP lower_tail, SEXP log_p, SEXP ncores);
+SEXP c_qsinharcsinhr(SEXP p, SEXP mu, SEXP sigma, SEXP nu, SEXP tau, SEXP lower_tail, SEXP log_p, SEXP ncores);
+
+/* score and hessian for SinhArcsinhR (SHASHo) and SinhArcsinhR2 (SHASHo2) */
+SEXP c_deriv_SinhArcsinhR(SEXP x_sexp, SEXP params_sexp, SEXP score_sexp, SEXP hessian_sexp, SEXP expected_sexp, SEXP ncores);
+SEXP c_deriv_SinhArcsinhR2(SEXP x_sexp, SEXP params_sexp, SEXP score_sexp, SEXP hessian_sexp, SEXP expected_sexp, SEXP ncores);
+
 /* d/p/q/r functions and score/hessian for the Tweedie distribution */
 SEXP c_dtweediex(SEXP x, SEXP mu, SEXP phi, SEXP power, SEXP give_log);
 SEXP c_ptweediex(SEXP q, SEXP mu, SEXP phi, SEXP power, SEXP lower_tail, SEXP log_p);
@@ -56,6 +65,11 @@ static R_CallMethodDef CallEntries[] = {
   {"c_deriv_ZTPoisson", (DL_FUNC) &c_deriv_ZTPoisson, 6},
   {"c_deriv_HurdlePoisson", (DL_FUNC) &c_deriv_HurdlePoisson, 6},
   {"c_deriv_SinhArcsinh", (DL_FUNC) &c_deriv_SinhArcsinh, 6},
+  {"c_dsinharcsinhr", (DL_FUNC) &c_dsinharcsinhr, 7},
+  {"c_psinharcsinhr", (DL_FUNC) &c_psinharcsinhr, 8},
+  {"c_qsinharcsinhr", (DL_FUNC) &c_qsinharcsinhr, 8},
+  {"c_deriv_SinhArcsinhR", (DL_FUNC) &c_deriv_SinhArcsinhR, 6},
+  {"c_deriv_SinhArcsinhR2", (DL_FUNC) &c_deriv_SinhArcsinhR2, 6},
 
   {"c_dtweediex", (DL_FUNC) &c_dtweediex, 5},
   {"c_ptweediex", (DL_FUNC) &c_ptweediex, 6},

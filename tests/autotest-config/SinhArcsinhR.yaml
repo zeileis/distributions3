@@ -1,0 +1,31 @@
+## Name of the distribution, also defines the name of the constructor function
+name: SinhArcsinhR
+
+## Name of parameters and supported range/values. Parameters are zipped row
+## by row (equal lengths). Parametrization as gamlss.dist::SHASHo (z = (x - mu) / sigma):
+## nu = 0, tau = 1 is the normal distribution; nu is the skewness (real),
+## tau < 1 gives heavier, tau > 1 lighter tails.
+parameters:
+  valid:
+    mu:    [0, -1, 2, 0.5, 1]
+    sigma: [1, 0.5, 2, 1.5, 3]
+    nu:    [0, -0.5, 1, 0.3, -1.5]
+    tau:   [1, 0.8, 1.5, 2, 0.6]
+  invalid:
+    sigma: [-1, -1e-10, 0]
+    tau:   [-1, -1e-10, 0]
+
+support:
+  lower: -.inf
+  upper: .inf
+
+distributiontype:
+  discrete: false
+  continuous: true
+
+## The numeric moment fallback is inaccurate here (relative errors ~3e-4 even
+## for the normal distribution, up to ~2e-3 for heavy tails); the closed-form
+## moments are checked against integrate() in the hand-written tests.
+tolerance:
+  mean: 1e-3
+  variance: 1e-2

@@ -140,6 +140,8 @@ Other continuous distributions:
 \code{\link[=Logistic]{Logistic()}},
 \code{\link[=Normal]{Normal()}},
 \code{\link[=RevWeibull]{RevWeibull()}},
+\code{\link[=SinhArcsinhR]{SinhArcsinhR()}},
+\code{\link[=SinhArcsinhR2]{SinhArcsinhR2()}},
 \code{\link[=StudentsT]{StudentsT()}},
 \code{\link[=Tukey]{Tukey()}},
 \code{\link[=TweedieX]{TweedieX()}},
