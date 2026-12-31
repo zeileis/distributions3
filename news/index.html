@@ -87,6 +87,11 @@
     <div class="section level2">
 <h2 class="page-header" data-toc-text="0.3.1.99" id="distributions3-03199">distributions3 0.3.1.99<a class="anchor" aria-label="anchor" href="#distributions3-03199"></a></h2>
 <ul><li>
+<p>Extended methods for existing distributions, fixed bugs, and added new distributions. For details, see <a href="https://github.com/zeileis/distributions3/pull/162" class="external-link">PR#162</a>.</p>
+<p>Bugfixes: Beta (skewness), RevWeibull (mean, skewness), FischerF (moments now return non-central moments), Frechet (kurtosis), Gumbel (variance).</p>
+<p>New: Tweedie distribution (<code>TweedieX</code>), zero-adjusted negative binomial (<code>ZANegativeBinomial</code>), <code>SinhArcsinhR</code>/<code>SinhArcsinhR2</code> (matching <code>gamlss.dist::SHASHo</code>, <code>gamlss.dist::SHASHo2</code>) alongside existing <code>SinhArcsinh</code> (matching <code>gamlss.dist::SHASH</code>).</p>
+</li>
+<li>
 <p>Revamped the <code><a href="https://rdrr.io/r/graphics/plot.default.html" class="external-link">plot()</a></code> method for <code>distribution</code> objects (<a href="https://github.com/zeileis/distributions3/issues/77" class="external-link">#77</a>). Besides the pdf and cdf it can now also plot the <code>score</code> and <code>hessian</code> (new argument <code>which</code>, replacing <code>cdf = TRUE</code>; <code>p</code> and <code>len</code> are replaced by <code>plim</code> and <code>length.out</code>).</p>
 <p>Continuous distributions are drawn as lines and discrete distributions as stems and points, mixed distributions (e.g., <code>crch::CensoredNormal</code> or <code>betareg::XBetaX</code>) use a mixture of line and stems/points. Inspired by <code>plot_pdf</code>, <code>plot_cdf</code> areas under the curve can be highlighted via <code>auc</code>, in the discrete case the stems/points outside <code>auc</code> are faded out.</p>
 </li>

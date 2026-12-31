@@ -98,13 +98,11 @@
 
 
 <dl><dt id="arg-alpha">alpha<a class="anchor" aria-label="anchor" href="#arg-alpha"></a></dt>
-<dd><p>The alpha parameter. <code>alpha</code> can be any value strictly
-greater than zero. Defaults to <code>1</code>.</p></dd>
+<dd><p>The alpha parameter. <code>alpha</code> can be any value in <code>[0, Inf]</code>. Defaults to <code>1</code>.</p></dd>
 
 
 <dt id="arg-beta">beta<a class="anchor" aria-label="anchor" href="#arg-beta"></a></dt>
-<dd><p>The beta parameter. <code>beta</code> can be any value strictly
-greater than zero. Defaults to <code>1</code>.</p></dd>
+<dd><p>The beta parameter. <code>beta</code> can be any value in <code>[0, Inf]</code>. Defaults to <code>1</code>.</p></dd>
 
 </dl></div>
     <div id="value">
@@ -130,8 +128,11 @@ greater than zero. Defaults to <code>1</code>.</p></dd>
 <code><a href="Normal.html">Normal()</a></code>,
 <code><a href="RevWeibull.html">RevWeibull()</a></code>,
 <code><a href="SinhArcsinh.html">SinhArcsinh()</a></code>,
+<code><a href="SinhArcsinhR.html">SinhArcsinhR()</a></code>,
+<code><a href="SinhArcsinhR2.html">SinhArcsinhR2()</a></code>,
 <code><a href="StudentsT.html">StudentsT()</a></code>,
 <code><a href="Tukey.html">Tukey()</a></code>,
+<code><a href="TweedieX.html">TweedieX()</a></code>,
 <code><a href="Uniform.html">Uniform()</a></code>,
 <code><a href="Weibull.html">Weibull()</a></code></p></div>
     </div>
@@ -164,7 +165,7 @@ greater than zero. Defaults to <code>1</code>.</p></dd>
 <span class="r-in"><span><span class="fu"><a href="variance.html">variance</a></span><span class="op">(</span><span class="va">X</span><span class="op">)</span></span></span>
 <span class="r-out co"><span class="r-pr">#&gt;</span> [1] 0.05555556</span>
 <span class="r-in"><span><span class="fu"><a href="variance.html">skewness</a></span><span class="op">(</span><span class="va">X</span><span class="op">)</span></span></span>
-<span class="r-out co"><span class="r-pr">#&gt;</span> [1] 1.131371</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> [1] 0.5656854</span>
 <span class="r-in"><span><span class="fu"><a href="variance.html">kurtosis</a></span><span class="op">(</span><span class="va">X</span><span class="op">)</span></span></span>
 <span class="r-out co"><span class="r-pr">#&gt;</span> [1] -0.6</span>
 <span class="r-in"><span></span></span>

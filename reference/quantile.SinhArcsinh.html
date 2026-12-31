@@ -175,7 +175,7 @@ showing to how calculate p-values and confidence intervals.</p>
 <span class="r-in"><span><span class="co">## thus not being identical to the standard normal distribution</span></span></span>
 <span class="r-in"><span><span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span>mean <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/mean.html" class="external-link">mean</a></span><span class="op">(</span><span class="va">x</span><span class="op">)</span>, sd <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/stats/sd.html" class="external-link">sd</a></span><span class="op">(</span><span class="va">x</span><span class="op">)</span><span class="op">)</span></span></span>
 <span class="r-out co"><span class="r-pr">#&gt;</span>        mean          sd </span>
-<span class="r-out co"><span class="r-pr">#&gt;</span> 0.001386471 0.999227517 </span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> 0.001386584 0.999226032 </span>
 <span class="r-in"><span></span></span>
 <span class="r-in"><span><span class="co">## Skewed Sinh-Arcsinh distribution</span></span></span>
 <span class="r-in"><span><span class="va">X</span> <span class="op">&lt;-</span> <span class="fu"><a href="SinhArcsinh.html">SinhArcsinh</a></span><span class="op">(</span>mu <span class="op">=</span> <span class="fl">7</span>, sigma <span class="op">=</span> <span class="fl">2</span>, nu <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="fl">0.7</span>, <span class="fl">1</span>, <span class="fl">0.7</span><span class="op">)</span>, tau <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="fl">1</span>, <span class="fl">0.7</span>, <span class="fl">0.7</span><span class="op">)</span><span class="op">)</span></span></span>
@@ -203,20 +203,20 @@ showing to how calculate p-values and confidence intervals.</p>
 <span class="r-in"><span><span class="fu"><a href="variance.html">variance</a></span><span class="op">(</span><span class="va">X</span><span class="op">)</span></span></span>
 <span class="r-out co"><span class="r-pr">#&gt;</span> [1]  7.988051  7.988051 13.222747</span>
 <span class="r-in"><span><span class="fu"><a href="variance.html">skewness</a></span><span class="op">(</span><span class="va">X</span><span class="op">)</span></span></span>
-<span class="r-out co"><span class="r-pr">#&gt;</span> [1] -0.9964539  0.9964539  0.0000000</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> [1] -9.964539e-01  9.964539e-01  4.698910e-19</span>
 <span class="r-in"><span><span class="fu"><a href="variance.html">kurtosis</a></span><span class="op">(</span><span class="va">X</span><span class="op">)</span></span></span>
 <span class="r-out co"><span class="r-pr">#&gt;</span> [1] 1.986356 1.986356 1.381735</span>
 <span class="r-in"><span></span></span>
 <span class="r-in"><span><span class="co">## Drawing random values</span></span></span>
 <span class="r-in"><span><span class="fu"><a href="random.html">random</a></span><span class="op">(</span><span class="va">X</span>, <span class="fl">10</span><span class="op">)</span></span></span>
-<span class="r-out co"><span class="r-pr">#&gt;</span>           r_1      r_2      r_3        r_4       r_5      r_6      r_7      r_8</span>
-<span class="r-out co"><span class="r-pr">#&gt;</span> [1,] 1.620320 5.822669 4.726385  4.9665369  7.328488 6.761931 9.695683 7.278853</span>
-<span class="r-out co"><span class="r-pr">#&gt;</span> [2,] 9.948123 7.289761 9.029897  8.0250984 10.712057 6.556041 8.718336 6.313155</span>
-<span class="r-out co"><span class="r-pr">#&gt;</span> [3,] 3.137213 6.323366 7.701549 -0.6735327  7.391669 7.226570 3.741789 5.985342</span>
-<span class="r-out co"><span class="r-pr">#&gt;</span>           r_9     r_10</span>
-<span class="r-out co"><span class="r-pr">#&gt;</span> [1,] 6.251743 4.153261</span>
-<span class="r-out co"><span class="r-pr">#&gt;</span> [2,] 8.554793 2.064297</span>
-<span class="r-out co"><span class="r-pr">#&gt;</span> [3,] 4.288999 7.089715</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span>            r_1      r_2      r_3        r_4       r_5      r_6      r_7</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> [1,]  1.620323 5.822669 4.726366  4.9665645  7.328488 6.761930 9.695673</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> [2,] 11.651875 7.302910 9.812241  8.2070618 13.418148 6.583678 9.266994</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> [3,]  2.873451 6.212525 7.906725 -0.9532634  7.491288 7.280124 3.487935</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span>           r_8      r_9     r_10</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> [1,] 7.278853 6.251743 4.153258</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> [2,] 6.376936 8.997881 3.923057</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> [3,] 5.837873 4.048369 7.109724</span>
 <span class="r-in"><span></span></span>
 <span class="r-in"><span><span class="fu"><a href="pdf.html">pdf</a></span><span class="op">(</span><span class="va">X</span>, <span class="fl">2</span><span class="op">)</span></span></span>
 <span class="r-out co"><span class="r-pr">#&gt;</span> [1] 0.02952215 0.01025629 0.03267175</span>
@@ -226,7 +226,7 @@ showing to how calculate p-values and confidence intervals.</p>
 <span class="r-in"><span><span class="fu"><a href="cdf.html">cdf</a></span><span class="op">(</span><span class="va">X</span>, <span class="fl">4</span><span class="op">)</span></span></span>
 <span class="r-out co"><span class="r-pr">#&gt;</span> [1] 0.15803712 0.07568062 0.17430273</span>
 <span class="r-in"><span><span class="fu"><a href="https://rdrr.io/r/stats/quantile.html" class="external-link">quantile</a></span><span class="op">(</span><span class="va">X</span>, <span class="fl">0.7</span><span class="op">)</span></span></span>
-<span class="r-out co"><span class="r-pr">#&gt;</span> [1] 8.152092 8.385512 8.563814</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> [1] 8.152119 8.385512 8.563795</span>
 <span class="r-in"><span></span></span>
 <span class="r-in"><span><span class="co"># note that the cdf() and quantile() functions are inverses</span></span></span>
 <span class="r-in"><span><span class="va">X</span> <span class="op">&lt;-</span> <span class="fu"><a href="SinhArcsinh.html">SinhArcsinh</a></span><span class="op">(</span>mu <span class="op">=</span> <span class="fl">3</span>, sigma <span class="op">=</span> <span class="fl">2</span>, nu <span class="op">=</span> <span class="fl">0.9</span>, tau <span class="op">=</span> <span class="fl">1.2</span><span class="op">)</span></span></span>
