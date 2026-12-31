@@ -53,11 +53,39 @@ mean(X)
 variance(X)
 
 ## Special cases
-pdf(TweedieX(mu = 3, phi = 1, power = 1), 0:4)
-pdf(Poisson(3), 0:4)
 
-Y <- TweedieX(mu = 2, phi = 0.5, power = 3)
-cdf(Y, c(1, 2, 5))
+## power = 0
+## TweedieX -> Normal(mu, sqrt(phi))
+X0 <- TweedieX(mu = 3.5, phi = 1.5, power = 0)
+N0 <- Normal(mu = 3.5, sigma = sqrt(1.5))
+
+plot(X0, plot = "b", main = paste(format(X0), format(N0), sep = "\nvs. "))
+x <- seq(par()$usr[1], par()$usr[2], length.out = 101)
+lines(x, pdf(N0, x), col = 2, lwd = 2, lty = 2)
+
+## power = 1, phi = 1
+## TweedieX -> Poisson(mu)
+X1 <- TweedieX(mu = 3.5, phi = 1, power = 1)
+P1 <- Poisson(lambda = 3.5)
+
+plot(X1, plot = "b", main = paste(format(X1), format(P1), sep = "\nvs. "))
+points(0:11, pdf(P1, 0:11), col = 2, cex = 1.5, lwd = 2)
+
+## power = 2
+## TweedieX -> Gamma(1 / phi, 1 / (mu * phi))
+X2 <- TweedieX(mu = 1.5, phi = 0.5, power = 2)
+G2 <- Gamma(shape = 1 / 0.5, rate = 1 / (1.5 * 0.5))
+
+plot(X2, plot = "b", main = paste(format(X2), format(G2), sep = "\nvs. "))
+x <- seq(0, 7, length.out = 101)
+lines(x, pdf(G2, x), col = 2, lwd = 2, lty = 2)
+
+## With 1 < power < 2 TweedieX results in a compound Poisson-Gamma
+## distribution, power > 2 leads to a tilted positive stable distribution
+## with the special case power = 3 (inverse Gaussian)
+X <- TweedieX(mu = 1.5, phi = 0.5, power = c(1.01, 1.5, 2.1, 3, 3.5))
+plot(X, col = hcl.colors(5, "Dark 2"), dodge = 0)
+
 }
 \seealso{
 Other TweedieX distribution:
