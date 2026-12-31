@@ -1,0 +1,23 @@
+## Name of the distribution, also defines the name of the constructor function
+name: HyperGeometric
+
+## Name of parameters and supported range/values. Parameters are zipped row
+## by row (equal lengths). The support is [max(0, k - n), min(m, k)]; every
+## row contains x = 1 (the generated tests evaluate there).
+parameters:
+  valid:
+    m: [10, 5, 20, 3, 50]
+    "n": [7, 10, 5, 8, 30]
+    k: [8, 4, 6, 5, 20]
+  invalid:
+    m: [-1, 2.5]
+    "n": [-1, 2.5]
+    k: [-1, 2.5, 18]
+
+## Support depends on m, n, k; covered in test-HyperGeometric.R:
+## - lower: max(0, k - n)
+## - upper: min(m, k)
+
+distributiontype:
+  discrete: true
+  continuous: false

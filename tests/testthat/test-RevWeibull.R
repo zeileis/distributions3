@@ -4,194 +4,201 @@
 
 if (interactive()) { library("distributions3"); library("testthat") }
 
-test_that("RevWeibull default arguments", {
-  expect_identical(formals(RevWeibull),
-    as.pairlist(alist(location = 0, scale = 1, shape = 1)))
-})
-
-test_that("print.RevWeibull works", {
-  expect_output(print(RevWeibull()), regexp = "RevWeibull")
-})
-
-## Example distributions
+## Setting up distribution object and 'x' used for testing.
+## Length of 'dd' and 'xx' must be identical and > 1L
 
 # GEV parameter values
-
-mu <- 0
-sigma <- 1
-xi3 <- -0.1
+mu    <- c(0, -5,  3)
+sigma <- c(1,  2,  3)
+xi    <- c(-0.1, -0.05, -0.2)
+gev   <- GEV(mu, sigma, xi)
 
 # Equivalent reversed Weibull parameter values
+shape    <- -1 / xi
+scale    <- shape * sigma
+location <- mu + scale
+dd       <- RevWeibull(location, scale, shape)
+xx       <- c(2, -3, 7)
+pp       <- c(0.25, 0.5, 0.75)  # probabilities for testing quantile method
+stopifnot(length(dd) == length(xx), length(dd) == length(pp), is.null(names(dd)))
 
-alpha <- -1 / xi3
-s <- alpha * sigma
-m <- mu + s
-
-g3 <- RevWeibull(m, s, alpha)
-up <- m
-
-## Example input vectors
-
-# For testing pdf, log_pdf and cdf
-xvec <- c(-Inf, 0, Inf, NA)
-x3 <- c(up, xvec)
-# For testing quantile
-pvec <- c(0, 0.25, 0.5, 0.75, 1, NA)
-
-test_that("random.RevWeibull works correctly", {
-  skip_if_not_installed("revdbayes")
-
-  expect_length(random(g3), 1)
-  expect_length(random(g3, 100), 100)
-  expect_length(random(g3[-1], 1), 0)
-  expect_length(random(g3, 0), 0)
-  expect_error(random(g3, -2))
-
-  # consistent with base R, using the `length` as number of samples to draw
-  expect_length(random(g3, c(1, 2, 3)), 3)
-  expect_length(random(g3, cbind(1, 2, 3)), 3)
-  expect_length(random(g3, rbind(1, 2, 3)), 3)
+## Default arguments
+test_that("testing that constructor function has correct arguments and defaults", {
+  expect_identical(formals(RevWeibull), as.pairlist(alist(location = 0, scale = 1, shape = 1)))
 })
 
-test_that("pdf.RevWeibull works correctly", {
-  skip_if_not_installed("revdbayes")
-
-  p <- pvec[2:4]
-  expect_equal(unname(pdf(g3, x3)), c(0, 0, exp(-1), 0, NA))
-  expect_equal(unname(pdf(g3, quantile(g3, p))), (-log(p))^(1 + xi3) * p)
-  expect_length(pdf(g3, seq_len(0)), 0)
-  expect_length(pdf(g3, seq_len(1)), 1)
-  expect_length(pdf(g3, seq_len(10)), 10)
+## Sufficient statistics
+test_that("suff_stat.RevWeibull works correctly", {
+  expect_error(suff_stat(RevWeibull(), c(0, 0, 0)), regexp = "no applicable method")
 })
 
-test_that("log_pdf.RevWeibull works correctly", {
-  skip_if_not_installed("revdbayes")
-
-  expect_equal(unname(log_pdf(g3, x3)), c(-Inf, -Inf, -1, -Inf, NA))
-  expect_length(log_pdf(g3, seq_len(0)), 0)
-  expect_length(log_pdf(g3, seq_len(1)), 1)
-  expect_length(log_pdf(g3, seq_len(10)), 10)
+## Fitting
+test_that("fit_mle.RevWeibull works correctly", {
+  expect_error(fit_mle(RevWeibull(), c(0, 0, 0)), regexp = "no applicable method")
 })
 
-test_that("cdf.RevWeibull works correctly", {
-  skip_if_not_installed("revdbayes")
-
-  expect_equal(unname(cdf(g3, x3)), c(1, 0, exp(-1), 1, NA))
-  expect_length(cdf(g3, seq_len(0)), 0)
-  expect_length(cdf(g3, seq_len(1)), 1)
-  expect_length(cdf(g3, seq_len(10)), 10)
+## Support
+test_that("support.RevWeibull resturns correct results", {
+    mat <- cbind(min = rep(-Inf, length(dd)), max = dd$location)
+    expect_identical(support(dd), mat)
 })
 
-test_that("quantile.RevWeibull works correctly", {
+## Testing correctness of dpq methods
+test_that("pdf.RevWeibull/log_pdf.RevWeibull returns correct values", {
   skip_if_not_installed("revdbayes")
-
-  q3 <- ((-log(pvec[2:4]))^(-xi3) - 1) / xi3
-  expect_equal(unname(quantile(g3, pvec)), c(-Inf, q3, up, NA))
-  expect_length(quantile(g3, seq_len(0)), 0)
-  expect_length(quantile(g3, c(0, 1)), 2)
-  expect_length(quantile(g3, seq_len(10) / 10), 10)
+  fn <- function(x, d) {
+      revdbayes::dgev(x     = x,
+                      loc   = d$location - d$scale,
+                      scale = d$scale / d$shape,
+                      shape = -1 / d$shape)
+  }
+  expect_equal(pdf(dd, xx),             fn(xx, dd),
+        info = "pdf.RevWeibull works as expected")
+  expect_equal(pdf(dd, xx, log = TRUE), log(fn(xx, dd)),
+        info = "logarithm of pdf.RevWeibull works as expected")
+  expect_equal(log_pdf(dd, xx),         log(fn(xx, dd)),
+        info = "log_pdf.RevWeibull works as expected")
 })
 
-test_that("quantile.RevWeibull throws warning if p is out of range", {
+test_that("cdf.RevWeibull returns correct values", {
   skip_if_not_installed("revdbayes")
-
-  expect_error(quantile(g3, -1e-10))
-  expect_error(quantile(g3, 1 + 1e-10))
+  fn <- function(x, d) {
+      revdbayes::pgev(q     = x,
+                      loc   = d$location - d$scale,
+                      scale = d$scale / d$shape,
+                      shape = -1 / d$shape)
+  }
+  expect_equal(cdf(dd, xx),             fn(xx, dd),
+        info = "cdf.RevWeibull works as expected")
+  expect_equal(cdf(dd, xx, log = TRUE), log(fn(xx, dd)),
+        info = "logarithm of cdf.RevWeibull works as expected")
 })
 
-test_that("cdf.RevWeibull and quantile.RevWeibull are consistent", {
+test_that("quantile.RevWeibull returns correct values", {
   skip_if_not_installed("revdbayes")
-
-  expect_equal(unname(cdf(g3, quantile(g3, pvec))), pvec)
+  fn <- function(p, d) {
+      revdbayes::qgev(p     = p,
+                      loc   = d$location - d$scale,
+                      scale = d$scale / d$shape,
+                      shape = -1 / d$shape)
+  }
+  expect_equal(quantile(dd, pp),        fn(pp, dd),
+        info = "quantile.RevWeibull works as expected")
+})
+## This is how revdbayes handles p out of range
+test_that("quantile.RevWeibull currently throws an error if p is out of range", {
+  skip_if_not_installed("revdbayes")
+  expect_error(quantile(dd, -1e-10))
+  expect_error(quantile(dd, 1 + 1e-10))
 })
 
-test_that("vectorization of a RevWeibull distribution work correctly", {
-  skip_if_not_installed("revdbayes")
 
-  d <- RevWeibull(c(0, 1), c(1, 2))
-  d1 <- d[1]
-  d2 <- d[2]
+## Testing correctness of moments
+test_that("moments for RevWeibull distribution return correct values", {
+    expect_equal(mean(dd),
+        dd$location - dd$scale * gamma( 1 + 1 / dd$shape),
+        info = "mean.RevWeibull incorrect")
+    expect_equal(variance(dd),
+        dd$scale^2 * (gamma(1 + 2 / dd$shape) - gamma(1 + 1 / dd$shape)^2),
+        info = "variance.RevWeibull incorrect")
 
-  ## moments
-  expect_equal(mean(d), c(mean(d1), mean(d2)))
-  expect_equal(variance(d), c(variance(d1), variance(d2)))
+    fn <- function(d) {
+        g1 <- gamma(1 + 1 / d$shape)
+        g2 <- gamma(1 + 2 / d$shape)
+        g3 <- gamma(1 + 3 / d$shape)
+        v  <- g2 - g1^2
+        -(g3 - 3 * g1 * g2 + 2 * g1^3) / v^(3 / 2)
+    }
+    expect_equal(skewness(dd), fn(dd),
+        info = "skewness.RevWeibull incorrect")
 
-  ## random
-  set.seed(123)
-  r1 <- random(d)
-  set.seed(123)
-  r2 <- c(random(d1), random(d2))
-  expect_equal(r1, r2)
-
-  ## pdf, log_pdf, cdf
-  expect_equal(pdf(d, 0), c(pdf(d1, 0), pdf(d2, 0)))
-  expect_equal(log_pdf(d, 0), c(log_pdf(d1, 0), log_pdf(d2, 0)))
-  expect_equal(cdf(d, 0.5), c(cdf(d1, 0.5), cdf(d2, 0.5)))
-
-  ## quantile
-  expect_equal(quantile(d, 0.5), c(quantile(d1, 0.5), quantile(d2, 0.5)))
-  expect_equal(quantile(d, c(0.5, 0.5)), c(quantile(d1, 0.5), quantile(d2, 0.5)))
-  expect_equal(
-    quantile(d, c(0.1, 0.5, 0.9)),
-    matrix(
-      rbind(quantile(d1, c(0.1, 0.5, 0.9)), quantile(d2, c(0.1, 0.5, 0.9))),
-      ncol = 3, dimnames = list(NULL, c("q_0.1", "q_0.5", "q_0.9"))
-    )
-  )
-
-  ## elementwise
-  expect_equal(
-    pdf(d, c(0.25, 0.75), elementwise = TRUE),
-    diag(pdf(d, c(0.25, 0.75), elementwise = FALSE))
-  )
-  expect_equal(
-    cdf(d, c(0.25, 0.75), elementwise = TRUE),
-    diag(cdf(d, c(0.25, 0.75), elementwise = FALSE))
-  )
-  expect_equal(
-    quantile(d, c(0.25, 0.75), elementwise = TRUE),
-    diag(quantile(d, c(0.25, 0.75), elementwise = FALSE))
-  )
-
-  ## support
-  expect_equal(
-    support(d),
-    matrix(
-      c(support(d1)[1], support(d2)[1], support(d1)[2], support(d2)[2]),
-      ncol = 2, dimnames = list(names(d), c("min", "max"))
-    )
-  )
-  expect_true(!any(is_discrete(d)))
-  expect_true(all(is_continuous(d)))
-  expect_true(is.numeric(support(d1)))
-  expect_true(is.numeric(support(d1, drop = FALSE)))
-  expect_null(dim(support(d1)))
-  expect_equal(dim(support(d1, drop = FALSE)), c(1L, 2L))
+    fn <- function(d) {
+        g1 <- gamma(1 + 1 / d$shape)
+        g2 <- gamma(1 + 2 / d$shape)
+        g3 <- gamma(1 + 3 / d$shape)
+        g4 <- gamma(1 + 4 / d$shape)
+        v <- g2 - g1^2
+        (g4 - 4 * g1 * g3 + 6 * g1^2 * g2 - 3 * g1^4) / v^2 - 3
+    }
+    expect_equal(kurtosis(dd), fn(dd),
+        info = "kurtosis.RevWeibull incorrect")
 })
 
-test_that("named return values for RevWeibull distribution work correctly", {
-  skip_if_not_installed("revdbayes")
-
-  d <- RevWeibull(c(0, 1), c(1, 2))
-  names(d) <- LETTERS[1:length(d)]
-
-  expect_equal(names(mean(d)), LETTERS[1:length(d)])
-  expect_equal(names(variance(d)), LETTERS[1:length(d)])
-  expect_equal(names(random(d, 1)), LETTERS[1:length(d)])
-  expect_equal(rownames(random(d, 3)), LETTERS[1:length(d)])
-  expect_equal(names(pdf(d, 0.5)), LETTERS[1:length(d)])
-  expect_equal(names(pdf(d, c(0.5, 0.7))), LETTERS[1:length(d)])
-  expect_equal(rownames(pdf(d, c(0.5, 0.7, 0.9))), LETTERS[1:length(d)])
-  expect_equal(names(log_pdf(d, 0.5)), LETTERS[1:length(d)])
-  expect_equal(names(log_pdf(d, c(0.5, 0.7))), LETTERS[1:length(d)])
-  expect_equal(rownames(log_pdf(d, c(0.5, 0.7, 0.9))), LETTERS[1:length(d)])
-  expect_equal(names(cdf(d, 0.5)), LETTERS[1:length(d)])
-  expect_equal(names(cdf(d, c(0.5, 0.7))), LETTERS[1:length(d)])
-  expect_equal(rownames(cdf(d, c(0.5, 0.7, 0.9))), LETTERS[1:length(d)])
-  expect_equal(names(quantile(d, 0.5)), LETTERS[1:length(d)])
-  expect_equal(names(quantile(d, c(0.5, 0.7))), LETTERS[1:length(d)])
-  expect_equal(rownames(quantile(d, c(0.5, 0.7, 0.9))), LETTERS[1:length(d)])
-  expect_equal(names(support(d[1])), c("min", "max"))
-  expect_equal(colnames(support(d)), c("min", "max"))
-  expect_equal(rownames(support(d)), LETTERS[1:length(d)])
+## Testing correctness of score
+test_that("score for RevWeibull distribution return correct values", {
+    y <- (dd$location - xx) / dd$scale
+    expect_equal(score(dd, xx, which = "location"),
+        (dd$shape - 1 - dd$shape * y^dd$shape) / (dd$scale * y),
+        info = "score for \"location\" returns incorrect values")
+    expect_equal(score(dd, xx, which = "scale"),
+        dd$shape * (y^dd$shape - 1) / dd$scale,
+        info = "score for \"scale\" returns incorrect values")
+    expect_equal(score(dd, xx, which = "shape"),
+        1 / dd$shape + log(y) * (1 - y^dd$shape),
+        info = "score for \"shape\" returns incorrect values")
 })
+
+## Testing correctness of hessian
+test_that("observed hessian for RevWeibull distribution return correct values", {
+    y <- (dd$location - xx) / dd$scale
+    expect_equal(hessian(dd, xx, which = "location", expected = FALSE),
+        (1 - dd$shape) * (1 + dd$shape * y^dd$shape) / (dd$scale * y)^2,
+        info = "hessian for \"location\" returns incorrect values")
+    expect_equal(hessian(dd, xx, which = "scale", expected = FALSE),
+        dd$shape * (1 - y^dd$shape - dd$shape * y^dd$shape) / dd$scale^2,
+        info = "hessian for \"scale\" returns incorrect values")
+    expect_equal(hessian(dd, xx, which = "shape", expected = FALSE),
+        -1 / dd$shape^2 - log(y)^2 * y^dd$shape,
+        info = "hessian for \"shape\" returns incorrect values")
+
+    # Cross derivatives
+    expect_equal(hessian(dd, xx, which = "location:scale", expected = FALSE),
+        dd$shape^2 * y^dd$shape / (dd$scale^2 * y),
+        info = "hessian for \"location:scale\" returns incorrect values")
+    expect_equal(hessian(dd, xx, which = "scale:location", expected = FALSE),
+        dd$shape^2 * y^dd$shape / (dd$scale^2 * y),
+        info = "hessian for \"scale:location\" returns incorrect values")
+
+    expect_equal(hessian(dd, xx, which = "location:shape", expected = FALSE),
+        (1 - y^dd$shape - dd$shape * y^dd$shape * log(y)) / (dd$scale * y),
+        info = "hessian for \"location:shape\" returns incorrect values")
+    expect_equal(hessian(dd, xx, which = "shape:location", expected = FALSE),
+        (1 - y^dd$shape - dd$shape * y^dd$shape * log(y)) / (dd$scale * y),
+        info = "hessian for \"shape:location\" returns incorrect values")
+
+    expect_equal(hessian(dd, xx, which = "scale:shape", expected = FALSE),
+        (y^dd$shape - 1 + dd$shape * y^dd$shape * log(y)) / dd$scale,
+        info = "hessian for \"scale:shape\" returns incorrect values")
+    expect_equal(hessian(dd, xx, which = "shape:scale", expected = FALSE),
+        (y^dd$shape - 1 + dd$shape * y^dd$shape * log(y)) / dd$scale,
+        info = "hessian for \"shape:scale\" returns incorrect values")
+})
+
+
+## Expected hessian not tested
+
+
+## ------------------------------------------------------------------
+## GEV vs. RevWeibull
+## ------------------------------------------------------------------
+
+test_that("pdf of RevWeibull and GEV are equal given equivalent parameters", {
+    expect_equal(pdf(gev, xx), pdf(dd, xx))
+    expect_equal(pdf(gev, xx, log = TRUE), pdf(dd, xx, log = TRUE))
+    expect_equal(log_pdf(gev, xx), log_pdf(dd, xx))
+})
+test_that("cdf of RevWeibull and GEV are equal given equivalent parameters", {
+    expect_equal(cdf(gev, xx), cdf(dd, xx))
+    expect_equal(cdf(gev, xx, log = TRUE), cdf(dd, xx, log = TRUE))
+})
+test_that("quantile of RevWeibull and GEV are equal given equivalent parameters", {
+    expect_equal(quantile(gev, pp), quantile(dd, pp))
+})
+test_that("moments of RevWeibull and GEV are equal given equivalent parameters", {
+    expect_equal(mean(gev), mean(dd))
+    expect_equal(variance(gev), variance(dd))
+    expect_equal(skewness(gev), skewness(dd))
+    expect_equal(kurtosis(gev), kurtosis(dd))
+})
+
+

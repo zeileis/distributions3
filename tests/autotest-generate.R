@@ -20,6 +20,7 @@ rm(list = objects())
 library("yaml")
 library("testthat")
 library("distributions3")
+library("scoringRules") # <- must be installed to generate autotests
 source("autotest-functions.R")
 
 

@@ -1,0 +1,37 @@
+## Name of the distribution, also defines the name of the constructor function
+name: Frechet
+
+## Name of parameters and supported range/values. Parameters are zipped row
+## by row (equal lengths). The support is (location, Inf), so location < 1
+## in every row (the generated tests evaluate at x = 1). shape > 4 throughout
+## so that all four moments exist.
+parameters:
+  valid:
+    location: [0, -2, 0.5, -10, 0]
+    scale:    [1, 2, 0.5, 3, 1.5]
+    shape:    [5, 6, 8, 10, 4.5]
+  invalid:
+    scale:    [-1, -1e-10, 0]
+    shape:    [-1, -1e-10, 0]
+
+## TODO(R): Lower support depends on 'location', covered in test-Frechet.R
+# support:
+#   lower: location
+#   upper: .inf
+
+distributiontype:
+  discrete: false
+  continuous: true
+
+skip_if_not_installed: revdbayes
+
+tolerance:
+  mean: 1e-3
+  variance: 1e-1
+  skewness: 1e-1
+  kurtosis: 1e-0
+
+tests:
+  exclude:
+    ## revdbayes::*gev not handling missing values properly in old release (TODO)
+    - params_NA

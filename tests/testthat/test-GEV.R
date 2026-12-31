@@ -28,173 +28,47 @@ test_that("fit_mle.GEV is not yet implemented", {
 
 ## Testing support
 test_that("support.GEV works as expected", {
-    d <- GEV(mu = c(3, 5, -3, -5), sigma = 1, xi = c(-0.5, 0.5, -0.5, 0.5))
-    expect_silent(support(d))
-
-    m <- cbind(min = rep(-Inf, length(d)), max = rep(Inf, length(d)))
-    m[d$xi > 0, 1] <- d$mu[d$xi > 0] - d$sigma[d$xi > 0] / d$xi[d$xi > 0]
-    m[d$xi < 0, 2] <- d$mu[d$xi < 0] - d$sigma[d$xi < 0] / d$xi[d$xi < 0]
-    expect_equal(support(d), m)
+    mat <- cbind(min = rep(-Inf, length(dd)), max = rep(Inf, length(dd)))
+    mat[dd$xi > 0, 1] <- dd$mu[dd$xi > 0] - dd$sigma[dd$xi > 0] / dd$xi[dd$xi > 0]
+    mat[dd$xi < 0, 2] <- dd$mu[dd$xi < 0] - dd$sigma[dd$xi < 0] / dd$xi[dd$xi < 0]
+    expect_equal(support(dd), mat)
 })
 
-## Example distributions
-
-# Positive shape, finite lower end point
-xi1 <- 0.1
-g1 <- GEV(0, 1, xi1)
-low <- -1 / xi1
-
-# Zero shape
-xi2 <- 0
-g2 <- GEV(0, 1, xi2)
-
-# Negative shape, finite upper end point
-xi3 <- -1e-7
-g3 <- GEV(0, 1, xi3)
-up <- -1 / xi3
-
-## Example input vectors
-
-# For testing pdf, log_pdf and cdf
-xvec <- c(-Inf, 0, Inf, NA)
-x1 <- c(low, xvec)
-x2 <- xvec
-x3 <- c(up, xvec)
-# For testing quantile
-pvec <- c(0, 0.25, 0.5, 0.75, 1, NA)
-
-test_that("random.GEV works correctly", {
+## Testing correctness of dpq methods
+test_that("pdf.GEV/log_pdf.GEV returns correct values", {
   skip_if_not_installed("revdbayes")
-
-  expect_length(random(g1), 1)
-  expect_length(random(g1, 100), 100)
-  expect_length(random(g1[-1], 1), 0)
-  expect_length(random(g1, 0), 0)
-  expect_error(random(g1, -2))
-
-  # consistent with base R, using the `length` as number of samples to draw
-  expect_length(random(g1, c(1, 2, 3)), 3)
-  expect_length(random(g1, cbind(1, 2, 3)), 3)
-  expect_length(random(g1, rbind(1, 2, 3)), 3)
-
-  expect_length(random(g2), 1)
-  expect_length(random(g2, 100), 100)
-  expect_length(random(g2[-1], 1), 0)
-  expect_length(random(g2, 0), 0)
-  expect_error(random(g2, -2))
-
-  # consistent with base R, using the `length` as number of samples to draw
-  expect_length(random(g2, c(1, 2, 3)), 3)
-  expect_length(random(g2, cbind(1, 2, 3)), 3)
-  expect_length(random(g2, rbind(1, 2, 3)), 3)
-
-  expect_length(random(g3), 1)
-  expect_length(random(g3, 100), 100)
-  expect_length(random(g3[-1], 1), 0)
-  expect_length(random(g3, 0), 0)
-  expect_error(random(g3, -2))
-
-  # consistent with base R, using the `length` as number of samples to draw
-  expect_length(random(g3, c(1, 2, 3)), 3)
-  expect_length(random(g3, cbind(1, 2, 3)), 3)
-  expect_length(random(g3, rbind(1, 2, 3)), 3)
+  expect_equal(pdf(dd, xx),
+        revdbayes::dgev(x = xx, loc = dd$mu, scale = dd$sigma, shape = dd$xi),
+        info = "pdf.GEV works as expected")
+  expect_equal(pdf(dd, xx, log = TRUE),
+        revdbayes::dgev(x = xx, loc = dd$mu, scale = dd$sigma, shape = dd$xi, log = TRUE),
+        info = "logarithm of pdf.GEV works as expected")
+  expect_equal(log_pdf(dd, xx),
+        revdbayes::dgev(x = xx, loc = dd$mu, scale = dd$sigma, shape = dd$xi, log = TRUE),
+        info = "log_pdf.GEV works as expected")
 })
 
-test_that("pdf.GEV works correctly", {
+test_that("cdf.GEV returns correct values", {
   skip_if_not_installed("revdbayes")
-
-  p <- pvec[2:4]
-  expect_equal(unname(pdf(g1, x1)), c(0, 0, exp(-1), 0, NA))
-  expect_equal(unname(pdf(g1, quantile(g1, p))), (-log(p))^(1 + xi1) * p)
-  expect_length(pdf(g1, seq_len(0)), 0)
-  expect_length(pdf(g1, seq_len(1)), 1)
-  expect_length(pdf(g1, seq_len(10)), 10)
-
-  expect_equal(unname(pdf(g2, x2)), c(0, exp(-1), 0, NA))
-  expect_equal(unname(pdf(g2, quantile(g2, p))), (-log(p))^(1 + xi2) * p)
-  expect_length(pdf(g2, seq_len(0)), 0)
-  expect_length(pdf(g2, seq_len(1)), 1)
-  expect_length(pdf(g2, seq_len(10)), 10)
-
-  expect_equal(unname(pdf(g3, x3)), c(0, 0, exp(-1), 0, NA))
-  expect_equal(unname(pdf(g3, quantile(g3, p))), (-log(p))^(1 + xi3) * p)
-  expect_length(pdf(g3, seq_len(0)), 0)
-  expect_length(pdf(g3, seq_len(1)), 1)
-  expect_length(pdf(g3, seq_len(10)), 10)
+  expect_equal(cdf(dd, xx),
+        revdbayes::pgev(q = xx, loc = dd$mu, scale = dd$sigma, shape = dd$xi),
+        info = "cdf.GEV works as expected")
+  expect_equal(cdf(dd, xx, log = TRUE),
+        revdbayes::pgev(q = xx, loc = dd$mu, scale = dd$sigma, shape = dd$xi, log = TRUE),
+        info = "logarithm of cdf.GEV works as expected")
 })
 
-test_that("log_pdf.GEV works correctly", {
+test_that("quantile.GEV returns correct values", {
   skip_if_not_installed("revdbayes")
-
-  expect_equal(unname(log_pdf(g1, x1)), c(-Inf, -Inf, -1, -Inf, NA))
-  expect_length(log_pdf(g1, seq_len(0)), 0)
-  expect_length(log_pdf(g1, seq_len(1)), 1)
-  expect_length(log_pdf(g1, seq_len(10)), 10)
-
-  expect_equal(unname(log_pdf(g2, x2)), c(-Inf, -1, -Inf, NA))
-  expect_length(log_pdf(g2, seq_len(0)), 0)
-  expect_length(log_pdf(g2, seq_len(1)), 1)
-  expect_length(log_pdf(g2, seq_len(10)), 10)
-
-  expect_equal(unname(log_pdf(g3, x3)), c(-Inf, -Inf, -1, -Inf, NA))
-  expect_length(log_pdf(g3, seq_len(0)), 0)
-  expect_length(log_pdf(g3, seq_len(1)), 1)
-  expect_length(log_pdf(g3, seq_len(10)), 10)
+  expect_equal(quantile(dd, pp),
+        revdbayes::qgev(p = pp, loc = dd$mu, scale = dd$sigma, shape = dd$xi),
+        info = "quantile.GEV works as expected")
 })
-
-test_that("cdf.GEV works correctly", {
+## This is how revdbayes handles p out of range
+test_that("quantile.GEV currently throws an error if p is out of range", {
   skip_if_not_installed("revdbayes")
-
-  expect_equal(unname(cdf(g1, x1)), c(0, 0, exp(-1), 1, NA))
-  expect_length(cdf(g1, seq_len(0)), 0)
-  expect_length(cdf(g1, seq_len(1)), 1)
-  expect_length(cdf(g1, seq_len(10)), 10)
-
-  expect_equal(unname(cdf(g2, x2)), c(0, exp(-1), 1, NA))
-  expect_length(cdf(g2, seq_len(0)), 0)
-  expect_length(cdf(g2, seq_len(1)), 1)
-  expect_length(cdf(g2, seq_len(10)), 10)
-
-  expect_equal(unname(cdf(g3, x3)), c(1, 0, exp(-1), 1, NA))
-  expect_length(cdf(g3, seq_len(0)), 0)
-  expect_length(cdf(g3, seq_len(1)), 1)
-  expect_length(cdf(g3, seq_len(10)), 10)
-})
-
-test_that("quantile.GEV works correctly", {
-  skip_if_not_installed("revdbayes")
-
-  q1 <- ((-log(pvec[2:4]))^(-xi1) - 1) / xi1
-  expect_equal(unname(quantile(g1, pvec)), c(low, q1, Inf, NA))
-  expect_length(quantile(g1, seq_len(0)), 0)
-  expect_length(quantile(g1, c(0, 1)), 2)
-  expect_length(quantile(g1, seq_len(10) / 10), 10)
-
-  q2 <- -log(-log(pvec[2:4]))
-  expect_equal(unname(quantile(g2, pvec)), c(-Inf, q2, Inf, NA))
-  expect_length(quantile(g2, seq_len(0)), 0)
-  expect_length(quantile(g2, c(0, 1)), 2)
-  expect_length(quantile(g2, seq_len(10) / 10), 10)
-
-  q3 <- ((-log(pvec[2:4]))^(-xi3) - 1) / xi3
-  expect_equal(unname(quantile(g3, pvec)), c(-Inf, q3, up, NA))
-  expect_length(quantile(g3, seq_len(0)), 0)
-  expect_length(quantile(g3, c(0, 1)), 2)
-  expect_length(quantile(g3, seq_len(10) / 10), 10)
-})
-
-test_that("quantile.GEV throws warning if p is out of range", {
   expect_error(quantile(dd, -1e-10))
   expect_error(quantile(dd, 1 + 1e-10))
 })
-
-test_that("cdf.GEV and quantile.GEV are consistent", {
-  skip_if_not_installed("revdbayes")
-
-  expect_equal(unname(cdf(g1, quantile(g1, pvec))), pvec)
-  expect_equal(unname(cdf(g2, quantile(g2, pvec))), pvec)
-  expect_equal(unname(cdf(g3, quantile(g3, pvec))), pvec)
-})
-
 
 

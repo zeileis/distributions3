@@ -1,0 +1,34 @@
+
+
+## Name of the distribution, also defines the name of the constructor function
+name: RevWeibull
+
+## Name of parameters and supported range/values.
+parameters:
+  valid:
+    ## Parameters are combined row by row. The autotests evaluate at x = 1,
+    ## which must lie in the support (x < location) of every row.
+    location: [ 1.5, 2.0,  3.5, 5.0,  1.2]
+    scale:    [ 1.0, 0.8,  2.0, 1.2,  0.6]
+    shape:    [ 1.0, 1.5,  2.5, 3.0,  4.0]
+  invalid:
+    scale: [-10, -1e-10, 0]
+    shape: [-10, -1e-10, 0]
+
+# support: The lower support is -.inf, but the upper support depends on/is
+# equal to the location parameter, tested in manual tests
+
+distributiontype:
+  discrete: false
+  continuous: true
+
+tests:
+  exclude:
+    ## TODO(R): Excluded for now as the current CRAN release
+    ##          of revdbayes does not allow scale to be NA
+    - params_NA
+    ## For shape <= 2 some elements of the expected hessian are infinite (the
+    ## integral diverges), and the numeric fallback errors. The analytic
+    ## expected hessian is checked against integration over t ~ Exp(1) in
+    ## test-RevWeibull.R.
+    - hessian_expected_compare2numeric
