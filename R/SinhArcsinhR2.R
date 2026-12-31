@@ -120,26 +120,30 @@ SinhArcsinhR2 <- function(mu = 0, sigma = 1, nu = 0, tau = 1) {
 #' @export
 mean.SinhArcsinhR2 <- function(x, ...) {
   check_dots_used()
-  rval <- sinharcsinhr_moments(x$mu, x$sigma * x$tau, x$nu, x$tau, type = "mean")
-  setNames(rval, names(x))
+  x$sigma <- x$sigma * x$tau
+  class(x) <- gsub("^SinhArcsinhR2$", "SinhArcsinhR", class(x))
+  mean(x)
 }
 
 #' @export
 variance.SinhArcsinhR2 <- function(x, ...) {
-  rval <- sinharcsinhr_moments(x$mu, x$sigma * x$tau, x$nu, x$tau, type = "variance")
-  setNames(rval, names(x))
+  x$sigma <- x$sigma * x$tau
+  class(x) <- gsub("^SinhArcsinhR2$", "SinhArcsinhR", class(x))
+  variance(x)
 }
 
 #' @export
 skewness.SinhArcsinhR2 <- function(x, ...) {
-  rval <- sinharcsinhr_moments(x$mu, x$sigma * x$tau, x$nu, x$tau, type = "skewness")
-  setNames(rval, names(x))
+  x$sigma <- x$sigma * x$tau
+  class(x) <- gsub("^SinhArcsinhR2$", "SinhArcsinhR", class(x))
+  skewness(x)
 }
 
 #' @export
 kurtosis.SinhArcsinhR2 <- function(x, ...) {
-  rval <- sinharcsinhr_moments(x$mu, x$sigma * x$tau, x$nu, x$tau, type = "kurtosis")
-  setNames(rval, names(x))
+  x$sigma <- x$sigma * x$tau
+  class(x) <- gsub("^SinhArcsinhR2$", "SinhArcsinhR", class(x))
+  kurtosis(x)
 }
 
 
