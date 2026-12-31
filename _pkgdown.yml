@@ -324,6 +324,24 @@ reference:
       - quantile.SinhArcsinh
       - random.SinhArcsinh
       - support.SinhArcsinh
+
+      - dsinharcsinhr
+      - psinharcsinhr
+      - qsinharcsinhr
+      - rsinharcsinhr
+      - SinhArcsinhR
+      - cdf.SinhArcsinhR
+      - pdf.SinhArcsinhR
+      - quantile.SinhArcsinhR
+      - random.SinhArcsinhR
+      - support.SinhArcsinhR
+      - SinhArcsinhR2
+      - cdf.SinhArcsinhR2
+      - pdf.SinhArcsinhR2
+      - quantile.SinhArcsinhR2
+      - random.SinhArcsinhR2
+      - support.SinhArcsinhR2
+
   - title: "Student's T distribution"
     contents:
       - StudentsT
@@ -336,9 +354,22 @@ reference:
     contents:
       - Tukey
       - cdf.Tukey
+      - pdf.Tukey
       - quantile.Tukey
       - random.Tukey
       - support.Tukey
+  - title: "Tweedie distribution"
+    contents:
+      - dtweediex
+      - ptweediex
+      - qtweediex
+      - rtweediex
+      - TweedieX
+      - cdf.TweedieX
+      - pdf.TweedieX
+      - quantile.TweedieX
+      - random.TweedieX
+      - support.TweedieX
   - title: "Uniform distribution"
     contents:
       - Uniform
@@ -403,3 +434,15 @@ reference:
       - quantile.ZTPoisson
       - random.ZTPoisson
       - support.ZTPoisson
+  - title: "Zero-adjusted Negative Binomial"
+    contents:
+      - dzanegbin
+      - pzanegbin
+      - qzanegbin
+      - rzanegbin
+      - ZANegativeBinomial
+      - cdf.ZANegativeBinomial
+      - pdf.ZANegativeBinomial
+      - quantile.ZANegativeBinomial
+      - random.ZANegativeBinomial
+      - support.ZANegativeBinomial
