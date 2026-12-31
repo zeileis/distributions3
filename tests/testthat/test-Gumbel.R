@@ -72,7 +72,7 @@ test_that("quantile.Gumbel throws warning if p is out of range", {
 test_that("moments for Gumbel distribution return correct values", {
   expect_equal(mean(dd), dd$mu + dd$sigma * -digamma(1),
       info = "mean.Gumbel incorrect")
-  expect_equal(variance(dd), pi^(2 / 6) * dd$sigma^2,
+  expect_equal(variance(dd), pi^2 / 6 * dd$sigma^2,
       info = "variance.Gumbel incorrect")
   expect_equal(skewness(dd),
       rep((12 * sqrt(6) * 1.20205690315959401459612) / pi^3, length(dd)),
