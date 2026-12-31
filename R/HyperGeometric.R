@@ -69,13 +69,18 @@
 #' cdf(X, 4)
 #' quantile(X, 0.7)
 HyperGeometric <- function(m = numeric(), n = numeric(), k = numeric()) {
+  if (!is.numeric(m)) m <- as.numeric(m)
+  if (!is.numeric(n)) n <- as.numeric(n)
+  if (!is.numeric(k)) k <- as.numeric(k)
+
+  is_count <- function(x) all(x >= 0 & abs(x - round(x)) < 1e-7, na.rm = TRUE)
+  len <- c(m = length(m), n = length(n), k = length(k))
   stopifnot(
     "parameter lengths do not match (only scalars are allowed to be recycled)" =
-      length(m) == length(n) & length(m) == length(k) |
-        sum(c(length(m) == 1, length(n) == 1, length(k) == 1)) >= 2 |
-        length(m) == length(n) & length(k) == 1 |
-        length(m) == length(k) & length(n) == 1 |
-        length(n) == length(k) & length(m) == 1
+      all(len == max(len) | len == 1L),
+    "parameter 'm' must be a non-negative integer" = is_count(m),
+    "parameter 'n' must be a non-negative integer" = is_count(n),
+    "parameter 'k' must be a non-negative integer" = is_count(k)
   )
 
   d <- data.frame(m = m, n = n, k = k)
@@ -125,6 +130,7 @@ mean.HyperGeometric <- function(x, ...) {
 
 #' @export
 variance.HyperGeometric <- function(x, ...) {
+  # Reformulating to match Wikipedia (see mean)
   N <- x$n + x$m
   K <- x$m
   n <- x$k
@@ -135,6 +141,7 @@ variance.HyperGeometric <- function(x, ...) {
 
 #' @export
 skewness.HyperGeometric <- function(x, ...) {
+  # Reformulating to match Wikipedia (see mean)
   N <- x$n + x$m
   K <- x$m
   n <- x$k
@@ -147,6 +154,7 @@ skewness.HyperGeometric <- function(x, ...) {
 
 #' @export
 kurtosis.HyperGeometric <- function(x, ...) {
+  # Reformulating to match Wikipedia (see mean)
   N <- x$n + x$m
   K <- x$m
   n <- x$k

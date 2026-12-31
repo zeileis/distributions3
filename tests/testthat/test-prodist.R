@@ -108,9 +108,9 @@ test_that("prodist() works for arima", {
 test_that("prodist() works for glm.nb", {
   ## skip if suggested package is missing
   skip_if_not_installed("MASS")
-  
+
   ## negative binomial GLM
-  library("MASS")
+  suppressPackageStartupMessages(library("MASS"))
   m_nb <- glm.nb(y ~ x, data = d)
 
   expect_equal(
@@ -130,9 +130,9 @@ test_that("prodist() works for glm.nb", {
 test_that("prodist() works for hurdle", {
   ## skip if suggested package is missing
   skip_if_not_installed("pscl")
-  
+
   ## zero-hurdle Poisson and negative binomial
-  library("pscl")
+  suppressPackageStartupMessages(library("pscl"))
 
   m_hp  <- hurdle(y ~ x | x, data = d, dist = "poisson")
   expect_equal(
@@ -170,9 +170,9 @@ test_that("prodist() works for hurdle", {
 test_that("prodist() works for zeroinfl", {
   ## skip if suggested package is missing
   skip_if_not_installed("pscl")
-  
+
   ## zero-inflated Poisson and negative binomial
-  library("pscl")
+  suppressPackageStartupMessages(library("pscl"))
 
   m_zip  <- zeroinfl(y ~ x | x, data = d, dist = "poisson")
   expect_equal(

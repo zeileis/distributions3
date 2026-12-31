@@ -39,6 +39,16 @@
 #'   \eqn{s^2 [\Gamma(1 - 2 / \alpha) - \Gamma(1 - 1 / \alpha)^2]}
 #'   for \eqn{\alpha > 2}; undefined otherwise.
 #'
+#'   In the following, let \eqn{g_k = \Gamma(1 - k / \alpha)}.
+#'
+#'   **Skewness**:
+#'   \eqn{(g_3 - 3 g_2 g_1 + 2 g_1^3) / (g_2 - g_1^2)^{3/2}}{(g_3 - 3 g_2 g_1 + 2 g_1^3) / (g_2 - g_1^2)^(3/2)}
+#'   for \eqn{\alpha > 3}; undefined otherwise.
+#'
+#'   **Excess kurtosis**:
+#'   \eqn{(g_4 - 4 g_3 g_1 + 3 g_2^2) / (g_2 - g_1^2)^2 - 6}
+#'   for \eqn{\alpha > 4}; undefined otherwise.
+#'
 #'   **Probability density function (p.d.f)**:
 #'
 #'   \deqn{f(x) = \alpha s ^ {-1} [(x - m) / s] ^ {-(1 + \alpha)}%
@@ -71,19 +81,16 @@
 #' cdf(X, quantile(X, 0.7))
 #' quantile(X, cdf(X, 0.7))
 Frechet <- function(location = 0, scale = 1, shape = 1) {
-  if (any(scale <= 0)) {
-    stop("scale must be positive")
-  }
-  if (any(shape <= 0)) {
-    stop("shape must be positive")
-  }
+  if (!is.numeric(location)) location <- as.numeric(location)
+  if (!is.numeric(scale))    scale    <- as.numeric(scale)
+  if (!is.numeric(shape))    shape    <- as.numeric(shape)
+
+  n <- c(location = length(location), scale = length(scale), shape = length(shape))
   stopifnot(
     "parameter lengths do not match (only scalars are allowed to be recycled)" =
-      length(location) == length(scale) & length(location) == length(shape) |
-        sum(c(length(location) == 1, length(scale) == 1, length(shape) == 1)) >= 2 |
-        length(location) == length(scale) & length(shape) == 1 |
-        length(location) == length(shape) & length(scale) == 1 |
-        length(scale) == length(shape) & length(location) == 1
+      all(n == max(n) | n == 1L),
+    "parameter 'scale' must be in (0, Inf]" = all(scale > 0, na.rm = TRUE),
+    "parameter 'shape' must be in (0, Inf]" = all(shape > 0, na.rm = TRUE)
   )
 
   d <- data.frame(location = location, scale = scale, shape = shape)
@@ -96,38 +103,23 @@ Frechet <- function(location = 0, scale = 1, shape = 1) {
 mean.Frechet <- function(x, ...) {
   check_dots_used()
   if (!length(x)) return(numeric())
-  a <- x$shape
-  m <- x$location
-  s <- x$scale
-  rval <- ifelse(a > 1,
-    m + s * gamma(1 - 1 / a),
-    Inf
-  )
+  rval <- ifelse(x$shape > 1, x$location + x$scale * gamma(1 - 1 / x$shape), Inf)
   setNames(rval, names(x))
 }
 
 #' @export
 variance.Frechet <- function(x, ...) {
-  a <- x$shape
-  m <- x$location
-  s <- x$scale
-  rval <- ifelse(a > 2,
-    s^2 * (gamma(1 - 2 / a) - gamma(1 - 1 / a)^2),
-    Inf
-  )
+  rval <- ifelse(x$shape > 2, x$scale^2 * (gamma(1 - 2 / x$shape) - gamma(1 - 1 / x$shape)^2), Inf)
   setNames(rval, names(x))
 }
 
 #' @export
 skewness.Frechet <- function(x, ...) {
-  a <- x$shape
-  m <- x$location
-  s <- x$scale
-  rval <- ifelse(a > 3,
+  rval <- ifelse(x$shape > 3,
     {
-      g1 <- gamma(1 - 1 / a)
-      g2 <- gamma(1 - 2 / a)
-      g3 <- gamma(1 - 3 / a)
+      g1 <- gamma(1 - 1 / x$shape)
+      g2 <- gamma(1 - 2 / x$shape)
+      g3 <- gamma(1 - 3 / x$shape)
       a <- g3 - 3 * g2 * g1 + 2 * g1^3
       b <- (g2 - g1^2)^1.5
       a / b
@@ -139,16 +131,13 @@ skewness.Frechet <- function(x, ...) {
 
 #' @export
 kurtosis.Frechet <- function(x, ...) {
-  a <- x$shape
-  m <- x$locations
-  s <- x$scale
-  rval <- ifelse(a > 4,
+  rval <- ifelse(x$shape > 4,
     {
-      g1 <- gamma(1 - 1 / a)
-      g2 <- gamma(1 - 2 / a)
-      g3 <- gamma(1 - 3 / a)
-      g4 <- gamma(1 - 4 / a)
-      a <- 4 * g3 * g1 + 3 * g2^2
+      g1 <- gamma(1 - 1 / x$shape)
+      g2 <- gamma(1 - 2 / x$shape)
+      g3 <- gamma(1 - 3 / x$shape)
+      g4 <- gamma(1 - 4 / x$shape)
+      a <- g4 - 4 * g3 * g1 + 3 * g2^2
       b <- (g2 - g1^2)^2
       a / b - 6
     },

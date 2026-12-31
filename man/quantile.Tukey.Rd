@@ -47,6 +47,7 @@ quantile(X, 0.7)
 }
 \seealso{
 Other Tukey distribution:
-\code{\link[=cdf.Tukey]{cdf.Tukey()}}
+\code{\link[=cdf.Tukey]{cdf.Tukey()}},
+\code{\link[=pdf.Tukey]{pdf.Tukey()}}
 }
 \concept{Tukey distribution}

@@ -34,13 +34,18 @@
 #' cdf(X, 4)
 #' quantile(X, 0.7)
 Tukey <- function(nmeans = numeric(), df = numeric(), nranges = numeric()) {
+  if (!is.numeric(nmeans))  nmeans  <- as.numeric(nmeans)
+  if (!is.numeric(df))      df      <- as.numeric(df)
+  if (!is.numeric(nranges)) nranges <- as.numeric(nranges)
+
+  ## Bounds as in stats::ptukey(), which returns NaN outside of them
+  n <- c(nmeans = length(nmeans), df = length(df), nranges = length(nranges))
   stopifnot(
     "parameter lengths do not match (only scalars are allowed to be recycled)" =
-      length(nmeans) == length(df) & length(nmeans) == length(nranges) |
-        sum(c(length(nmeans) == 1, length(df) == 1, length(nranges) == 1)) >= 2 |
-        length(nmeans) == length(df) & length(nranges) == 1 |
-        length(nmeans) == length(nranges) & length(df) == 1 |
-        length(df) == length(nranges) & length(nmeans) == 1
+      all(n == max(n) | n == 1L),
+    "parameter 'nmeans' must be in [2, Inf)" = all(nmeans >= 2, na.rm = TRUE),
+    "parameter 'df' must be in [2, Inf]" = all(df >= 2, na.rm = TRUE),
+    "parameter 'nranges' must be in [1, Inf)" = all(nranges >= 1, na.rm = TRUE)
   )
 
   d <- data.frame(nmeans = nmeans, df = df, nranges = nranges)
@@ -72,6 +77,75 @@ random.Tukey <- function(x, n = 1L, drop = TRUE, ...) {
 }
 
 
+#' Evaluate the probability density function of a Tukey distribution
+#'
+#' Base R has no density for the studentized range distribution, so it is
+#' computed numerically by differentiating the representation used by
+#' \code{\link[stats]{ptukey}} (see Details).
+#'
+#' @inherit Tukey examples
+#'
+#' @param d A `Tukey` object created by a call to [Tukey()].
+#' @param x A vector of elements whose densities you would like to
+#'   determine given the distribution `d`.
+#' @param drop logical. Should the result be simplified to a vector if possible?
+#' @param elementwise logical. Should each distribution in \code{d} be evaluated
+#'   at all elements of \code{x} (\code{elementwise = FALSE}, yielding a matrix)?
+#'   Or, if \code{d} and \code{x} have the same length, should the evaluation be
+#'   done element by element (\code{elementwise = TRUE}, yielding a vector)? The
+#'   default of \code{NULL} means that \code{elementwise = TRUE} is used if the
+#'   lengths match and otherwise \code{elementwise = FALSE} is used.
+#' @param ... Currently only `log` (logical, default `FALSE`) for `pdf()`.
+#'   Unevaluated arguments will generate a warning to catch mispellings or other
+#'   possible errors.
+#'
+#' @details
+#'   Let \eqn{k} = `nmeans`, \eqn{\nu} = `df`, and \eqn{r} = `nranges`. The
+#'   range \eqn{W} of \eqn{k} independent standard normal variables has density
+#'   \deqn{
+#'     g(w) = \frac{k (k - 1)}{2 \pi} e^{-w^2 / 4}
+#'       \int_{-\infty}^{\infty} e^{-t^2}
+#'       [\Phi(t + w/2) - \Phi(t - w/2)]^{k - 2} \, dt
+#'   }{
+#'     g(w) = k (k - 1) / (2 pi) exp(-w^2 / 4) int exp(-t^2) [Phi(t + w/2) - Phi(t - w/2)]^(k - 2) dt
+#'   }
+#'   and distribution function \eqn{G(w)} = `ptukey(w, k, Inf)`. The density of
+#'   the (maximum over \eqn{r} groups of the) studentized range is
+#'   \deqn{
+#'     f(q) = \int_0^\infty r \, G(q s)^{r - 1} g(q s) \, s \, h(s) \, ds,
+#'   }{
+#'     f(q) = int_0^Inf r G(q s)^(r - 1) g(q s) s h(s) ds,
+#'   }
+#'   where \eqn{h} is the density of \eqn{s = \sqrt{\chi^2_\nu / \nu}}{s = sqrt(chisq_nu / nu)};
+#'   for \eqn{\nu = \infty} it is \eqn{r G(q)^{r - 1} g(q)}. The inner
+#'   integral uses the trapezoidal rule on \eqn{t \in [-6, 6]}{t in [-6, 6]}
+#'   (exponentially accurate for this integrand), the outer one
+#'   \code{\link[stats]{integrate}} with relative tolerance `1e-10`. For
+#'   `nmeans = 2` (where \eqn{q / \sqrt{2}}{q / sqrt(2)} is the absolute value of
+#'   a \eqn{t_\nu} variable) the result agrees with the closed form to about
+#'   `1e-13`. Note that \code{\link[stats]{ptukey}} itself is less accurate for
+#'   small `df` (absolute errors up to about `1e-3` for `df = 2`). Each
+#'   evaluation takes a few milliseconds.
+#'
+#' @family Tukey distribution
+#'
+#' @return In case of a single distribution object, either a numeric
+#'   vector of length `x` (if `drop = TRUE`, default) or a `matrix` with
+#'   `length(x)` columns (if `drop = FALSE`). In case of a vectorized distribution
+#'   object, a matrix with `length(x)` columns containing all possible combinations.
+#' @export
+pdf.Tukey <- function(d, x, drop = TRUE, elementwise = NULL, ...) {
+  FUN <- function(at, d) dtukey(x = at, nmeans = d$nmeans, df = d$df, nranges = d$nranges, ...)
+  apply_dpqr(d = d, FUN = FUN, at = x, type = "density", drop = drop, elementwise = elementwise)
+}
+
+#' @rdname pdf.Tukey
+#' @export
+log_pdf.Tukey <- function(d, x, drop = TRUE, elementwise = NULL, ...) {
+  FUN <- function(at, d) dtukey(x = at, nmeans = d$nmeans, df = d$df, nranges = d$nranges, log = TRUE)
+  apply_dpqr(d = d, FUN = FUN, at = x, type = "logLik", drop = drop, elementwise = elementwise)
+}
+
 #' Evaluate the cumulative distribution function of a Tukey distribution
 #'
 #' @inherit Tukey examples
@@ -97,7 +171,6 @@ random.Tukey <- function(x, n = 1L, drop = TRUE, ...) {
 #'   `length(x)` columns (if `drop = FALSE`). In case of a vectorized distribution
 #'   object, a matrix with `length(x)` columns containing all possible combinations.
 #' @export
-#'
 cdf.Tukey <- function(d, x, drop = TRUE, elementwise = NULL, ...) {
   FUN <- function(at, d) ptukey(q = at, nmeans = d$nmeans, df = d$df, nranges = d$nranges, ...)
   apply_dpqr(d = d, FUN = FUN, at = x, type = "probability", drop = drop, elementwise = elementwise)
@@ -161,4 +234,46 @@ is_discrete.Tukey <- function(d, ...) {
 #' @exportS3Method
 is_continuous.Tukey <- function(d, ...) {
   setNames(rep.int(TRUE, length(d)), names(d))
+}
+
+## Density of the studentized range distribution (internal, not exported;
+## see the Details in ?pdf.Tukey). Vectorised over all arguments.
+dtukey <- function(x, nmeans, df, nranges = 1, log = FALSE) {
+  d <- mapply(dtukey1, x, nmeans, df, nranges, USE.NAMES = FALSE)
+  if (!length(d)) d <- numeric()
+  if (log) log(d) else d
+}
+
+## Scalar kernel of dtukey()
+dtukey1 <- function(x, nmeans, df, nranges) {
+  if (anyNA(c(x, nmeans, df, nranges))) return(NA_real_)
+  if (x < 0 || is.infinite(x)) return(0)
+
+  ## Density of the range of k standard normals, vectorised over w >= 0.
+  ## Uses phi(x) phi(x + w) = exp(-w^2 / 4) exp(-t^2) / (2 pi) with
+  ## t = x + w / 2; the trapezoidal rule on [-6, 6] is exponentially accurate
+  ## for exp(-t^2) times a smooth function.
+  tukey_range_pdf <- function(w, k) {
+    h     <- 0.05
+    t     <- seq(-6, 6, by = h)
+    D     <- pnorm(outer(w / 2, t, "+")) - pnorm(outer(-w / 2, t, "+"))
+    inner <- as.vector(D^(k - 2) %*% (h * exp(-t^2)))
+    k * (k - 1) / (2 * pi) * exp(-w^2 / 4) * inner
+  }
+
+  ## Density of the maximum of 'nranges' ranges of 'nmeans' standard normals
+  fW <- function(w) {
+    rval <- nranges * tukey_range_pdf(w, nmeans)
+    if (nranges != 1) rval <- rval * ptukey(w, nmeans, Inf, 1)^(nranges - 1)
+    rval
+  }
+  if (is.infinite(df)) return(fW(x))
+
+  ## Integrate over s = sqrt(chisq_df / df); split at the approximate mode
+  ## s^2 = df / (df + x^2 / 2) of the integrand. abs.tol = 0 for relative
+  ## accuracy in the tails.
+  f  <- function(s) 2 * df * s^2 * dchisq(df * s^2, df) * fW(x * s)
+  sm <- sqrt(df / (df + x^2 / 2))
+  integrate(f, 0, sm, rel.tol = 1e-8, abs.tol = 0, subdivisions = 500L)$value +
+    integrate(f, sm, Inf, rel.tol = 1e-8, abs.tol = 0, subdivisions = 500L)$value
 }

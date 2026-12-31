@@ -324,7 +324,9 @@ get_deriv_names <- function(p, which = NULL, expand = FALSE, check = TRUE) {
         tmp <- outer(p, p, paste, sep = ":")
         diag(tmp) <- p # Modifying diagonal
         args <- names <- tmp
-        names[lower.tri(names)] <- names[upper.tri(names)]
+        ## Lower triangle gets the names of the transposed (upper) entries;
+        ## names[upper.tri(names)] is in the wrong order for >= 4 parameters.
+        names[lower.tri(names)] <- t(names)[lower.tri(names)]
         structure(as.character(args), names = as.character(names))
     }
 
@@ -655,6 +657,9 @@ median.distribution <- function(x, na.rm = FALSE, ...) {
 #' @keywords internal
 prep_deriv2_return <- function(x, which, drop, distribution_names) {
   if (is.null(x)) return(NULL)
+  ## Names only if they match the number of results; a named distribution
+  ## of length 1 evaluated at several 'x' gives unnamed results (as apply_deriv())
+  if (length(distribution_names) != length(x[[1L]])) distribution_names <- NULL
   ## If drop equals TRUE and only one derivative was calculated
   if (drop && length(which) == 1L) return(setNames(x[[1]], distribution_names))
   ## Else combine to matrix and prepare return

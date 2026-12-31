@@ -121,11 +121,13 @@ SinhArcsinh <- function(mu = 0, sigma = 1, nu = 1, tau = 1) {
   n <- c(mu = length(mu), sigma = length(sigma), nu = length(nu), tau = length(tau))
   stopifnot(
     "parameter lengths do not match (only scalars are allowed to be recycled)" =
-      all(n == n[[1L]]) || all(n == max(n) | n == 1L)
+      all(n == n[[1L]]) || all(n == max(n) | n == 1L),
+    "parameter 'sigma' must be in (0, Inf]" = all(sigma > 0, na.rm = TRUE),
+    "parameter 'nu' must be in (0, Inf]"    = all(nu > 0, na.rm = TRUE),
+    "parameter 'tau' must be in (0, Inf]"   = all(tau > 0, na.rm = TRUE)
   )
 
-  d <- data.frame(mu = as.double(mu), sigma = as.double(sigma),
-                  nu = as.double(nu), tau   = as.double(tau))
+  d <- data.frame(mu = mu, sigma = sigma, nu = nu, tau   = tau)
   class(d) <- c("SinhArcsinh", "distribution")
   d
 }
@@ -342,6 +344,7 @@ cdf.SinhArcsinh <- function(d, x, drop = TRUE, elementwise = NULL, cores = NULL,
 #' @export
 quantile.SinhArcsinh <- function(x, probs, drop = TRUE, elementwise = NULL, cores = NULL, ...) {
   check_dots_used()
+  if (!length(x)) return(numeric())
   FUN <- function(at, d) qsinharcsinh(p = at, mu = d$mu, sigma = d$sigma, nu = d$nu, tau = d$tau, cores = cores, ...)
   apply_dpqr(d = x, FUN = FUN, at = probs, type = "quantile", drop = drop, elementwise = elementwise)
 }
@@ -447,25 +450,13 @@ dsinharcsinh <- function(x, mu = 0, sigma = 1, nu = 1, tau = 1, log = FALSE, cor
     "argument 'tau' taust be numeric" = is.numeric(tau)
   )
 
-  if (is.numeric(cores) && length(cores) > 0 && cores[[1L]] >= 1L) {
-    cores <- if (is.null(cores)) 1L else as.integer(cores)[[1L]]
-    ## Arguments are: n, x, mu, sigma, nu, tau, ret_log, ncores
-    loglik <- .Call("c_dsinharcsinh", max(nparam), as.double(x), as.double(mu),
-                    as.double(sigma), as.double(nu), as.double(tau),
-                    as.logical(log)[1L], cores, PACKAGE = "distributions3")
-  } else {
-    z                 <- (x - mu) / sigma
-    asinhz            <- asinh(z)
-    exp_tauasinhz     <- exp(tau * asinhz)
-    exp_minusnuasinhz <- exp(-nu * asinhz)
-
-    r <- 0.5 * (exp_tauasinhz - exp_minusnuasinhz)
-    c <- 0.5 * (tau * exp_tauasinhz + nu * exp_minusnuasinhz)
-
-    loglik <- -log(sigma) - 0.5 * log(2 * pi) - 0.5 * log(1 + z^2) + log(c) - 0.5 * (r^2)
-    loglik <- if (log) loglik else exp(loglik)
-  }
-  return(loglik)
+  cores <- if (is.null(cores)) 1L else as.integer(cores)[[1L]]
+  ## Arguments are: n, x, mu, sigma, nu, tau, ret_log, ncores
+  res <- .Call("c_dsinharcsinh", n = max(nparam), x = as.double(x),
+               mu = as.double(mu), sigma = as.double(sigma), nu = as.double(nu),
+               tau = as.double(tau), ret_log = as.logical(log)[1L],
+               cores = cores, PACKAGE = "distributions3")
+  return(res)
 }
 
 
@@ -488,20 +479,13 @@ psinharcsinh <- function(q, mu = 0, sigma = 1, nu = 1, tau = 1, lower.tail = TRU
     "argument 'tau' taust be numeric" = is.numeric(tau)
   )
 
-  if (is.numeric(cores) && length(cores) > 0 && cores[[1L]] >= 1L) {
-    cores <- if (is.null(cores)) 1L else as.integer(cores)[[1L]]
-    ## Arguments are: n, q, mu, sigma, nu, tau, lowertail, logp, ncores
-    p <- .Call("c_psinharcsinh", max(nparam), as.double(q), as.double(mu),
-               as.double(sigma), as.double(nu), as.double(tau),
-               as.logical(lower.tail)[1L], as.logical(log.p)[1L], cores, PACKAGE = "distributions3")
-  } else {
-    z      <- (q - mu) / sigma
-    asinhz <- asinh(z)
-    p      <- pnorm(0.5 * (exp(tau * asinhz) - exp(-nu * asinhz)))
-    if (!lower.tail) p <- 1 - p
-    p <- if (log.p) log(p) else p
-  }
-  return(p)
+  cores <- if (is.null(cores)) 1L else as.integer(cores)[[1L]]
+  ## Arguments are: n, q, mu, sigma, nu, tau, lowertail, logp, ncores
+  res <- .Call("c_psinharcsinh", n = max(nparam), q = as.double(q),
+               mu = as.double(mu), sigma = as.double(sigma), nu = as.double(nu),
+               tau = as.double(tau), lowertail = as.logical(lower.tail)[1L],
+               logp = as.logical(log.p)[1L], cores = cores, PACKAGE = "distributions3")
+  return(res)
 }
 
 #' @rdname dsinharcsinh
@@ -519,54 +503,13 @@ qsinharcsinh <- function(p, mu = 0, sigma = 1, nu = 1, tau = 1, lower.tail = TRU
     "argument 'tau' taust be numeric" = is.numeric(tau)
   )
 
-  if (is.numeric(cores) && length(cores) > 0 && cores[[1L]] >= 1L) {
-    cores <- if (is.null(cores)) 1L else as.integer(cores)[[1L]]
-    res <- .Call("c_qsinharcsinh", max(nparam), as.double(p), as.double(mu),
-                 as.double(sigma), as.double(nu), as.double(tau),
-                 as.logical(lower.tail)[1L], as.logical(log.p)[1L], cores, PACKAGE = "distributions3")
-  } else {
-    if (log.p)       p <- exp(p)
-    if (!lower.tail) p <- 1 - p
+  cores <- if (is.null(cores)) 1L else as.integer(cores)[[1L]]
+  res <- .Call("c_qsinharcsinh", n = max(nparam), p = as.double(p),
+               mu = as.double(mu), sigma = as.double(sigma), nu = as.double(nu),
+               tua = as.double(tau), lowertail = as.logical(lower.tail)[1L],
+               logp = as.logical(log.p)[1L], cores = cores, PACKAGE = "distributions3")
 
-    nmax  <- max(nparam)
-    p     <- rep(p,     length.out = nmax)
-    sigma <- rep(sigma, length.out = nmax)
-    mu    <- rep(mu,    length.out = nmax)
-    nu    <- rep(nu,    length.out = nmax)
-    tau   <- rep(tau,   length.out = nmax)
-
-    # Creating response vector. The qnorm call is used such that
-    # - res[i] where p[i] = 0 gets -Inf
-    # - res[i] where p[i] = 1 gets +Inf
-    # - res[i] where p[i] is outside [0, 1] gets NaN
-    res <- suppressWarnings(qnorm(p))
-    idx_valid <- which(is.finite(res))
-
-    fn1 <- function(x, mu, sigma, nu, tau) psinharcsinh(x, mu = mu, sigma = sigma, nu = nu, tau = tau, cores = cores)
-    fn2 <- function(x, mu, sigma, nu, tau, p) fn1(x, mu, sigma, nu, tau) - p
-
-    # Calculate quantile for valid probabilities (p \in (0, 1))
-    for (i in idx_valid) {
-      if (fn1(mu[i], mu[i], sigma[i], nu[i], tau[i]) < p[i]) {
-        interval <- c(mu[i], mu[i] + sigma[i])
-        j <- 2
-        while (fn1(interval[2], mu[i], sigma[i], nu[i], tau[i]) < p[i]) {
-          interval[2] <- mu[i] + j * sigma[i]
-          j <- j + 1
-        }
-      } else {
-        interval <- c(mu[i] - sigma[i], mu[i])
-        j <- 2
-        while (fn1(interval[1], mu[i], sigma[i], nu[i], tau[i]) > p[i]) {
-          interval[1] <- mu[i] - j * sigma[i]
-          j <- j + 1
-        }
-      }
-
-      res[i] <- uniroot(fn2, mu = mu[i], sigma = sigma[i], nu = nu[i], tau = tau[i], p = p[i],
-                        interval = interval)$root
-    }
-  }
+  if (any(p < 0 | p > 1)) warning("NaNs produced")
 
   return(res)
 }
@@ -575,8 +518,9 @@ qsinharcsinh <- function(p, mu = 0, sigma = 1, nu = 1, tau = 1, lower.tail = TRU
 #' @importFrom stats runif
 #' @export
 rsinharcsinh <- function(n, mu = 0, sigma = 1, nu = 1, tau = 1, cores = NULL) {
-  qsinharcsinh(runif(n), mu = mu[[1L]], sigma = sigma[[1L]],
-         nu = nu[[1L]], tau = tau[[1L]], cores = cores)
+  if (length(n) > 1L) n <- length(n)
+  qsinharcsinh(runif(n), mu = rep_len(mu, n), sigma = rep_len(sigma, n),
+               nu = rep_len(nu, n), tau = rep_len(tau, n), cores = cores)
 }
 
 
@@ -589,72 +533,8 @@ rsinharcsinh <- function(n, mu = 0, sigma = 1, nu = 1, tau = 1, cores = NULL) {
 #' @usage NULL
 #' @exportS3Method
 score.SinhArcsinh <- function(d, x, which = NULL, drop = TRUE, ...) {
-  ## Calculate max length 'n' (plus input sanity check), get parameter names of
-  ## the distribution 'd', and evaluate available/check requested derivative names
-  n      <- max_length(d, x)
-  params <- names(unclass(d))
-  which  <- get_deriv_names(params, which = which, expand = FALSE, check = FALSE)
-
-  ## pre-compuate a series of objects/vectors used multiple times when calculating
-  ## scores. Scoped by the 'scr' function!
-  z                 <- (x - d$mu) / d$sigma
-  asinhz            <- asinh(z)
-  exp_tauasinhz     <- exp(d$tau * asinhz)
-  exp_minusnuasinhz <- exp(-d$nu * asinhz)
-
-  ## Performing a series of vector operations used multiple times below
-  z2       <- z^2
-  tau2     <- d$tau^2
-  nu2      <- d$nu^2
-  sigmainv <- 1 / d$sigma
-
-  r <- 0.5 * (exp_tauasinhz          - exp_minusnuasinhz)
-  c <- 0.5 * (exp_tauasinhz * d$tau  + exp_minusnuasinhz * d$nu)
-  h <- 0.5 * (exp_tauasinhz * tau2   - exp_minusnuasinhz * nu2)
-
-  ## Partial derivatives used everywhere
-  dldr <- -r
-  dldc <- 1 / c
-
-  src_mu <-  function(d, x) {
-    z2p1sqrtinv <- 1 / sqrt(z2 + 1)
-
-    dldz <- -z / (1 + z2)
-    dcdz <- h * (1 + z2)^(-0.5)
-    drdz <- c * (1 + z2)^(-0.5)
-    dzdm <- -sigmainv
-
-    dldm <- sigmainv * z2p1sqrtinv * (-h / c + r * c + z * z2p1sqrtinv)
-    return((dldr * drdz + dldc * dcdz + dldz) * dzdm)
-  }
-  src_sigma <- function(d, x) {
-    z2p1sqrtinv <- 1 / sqrt(z2 + 1)
-
-    dldz <- -z / (1 + z2)
-    dcdz <- h * z2p1sqrtinv
-    drdz <- c * z2p1sqrtinv
-    dzdd <- -z * sigmainv
-    return((dldr * drdz + dldc * dcdz + dldz) * dzdd - sigmainv)
-  }
-  src_nu <- function(d, x) {
-      drdv <- 0.5 * asinhz * exp_minusnuasinhz
-      dcdv <- 0.5 * (1 - d$nu * asinhz) * exp_minusnuasinhz
-      return(dldr * drdv + dldc * dcdv)
-  }
-  src_tau <- function(d, x) {
-      drdt <- 0.5 * asinhz * exp_tauasinhz
-      dcdt <- 0.5 * (1 + d$tau * asinhz) * exp_tauasinhz
-      return(dldr * drdt + dldc * dcdt)
-  }
-
-  ## compute scores.
-  ## `src_*()` do scope all required vectors/elements
-  scr <- function(par, d, x) switch(par,
-    "mu" = src_mu(d, x), "sigma" = src_sigma(d, x), "nu" = src_nu(d, x), "tau"  = src_tau(d, x)
-  )
-
-  ## Calculate derivatives, prepare return object
-  return(apply_deriv(d, x, FUN = scr, which = which, drop = drop, check = FALSE))
+  ## Calculating scores via the deriv2 method (C code, src/deriv_SinhArcsinh.c)
+  deriv2(d, x, which, order = 1L, drop = drop, ...)
 }
 
 #' @rdname score-hessian
@@ -663,179 +543,6 @@ score.SinhArcsinh <- function(d, x, which = NULL, drop = TRUE, ...) {
 #' @exportS3Method
 hessian.SinhArcsinh <- function(d, x, which = NULL, drop = TRUE, expected = FALSE, ...) {
   stopifnot("argument 'expected' must be TRUE or FALSE" = isTRUE(expected) || isFALSE(expected))
-  if (expected && (missing(x) || is.null(x))) x <- 0 # dummy
-
-  if (expected) {
-      return(NextMethod())
-  } else {
-    ## Calculate max length 'n' (plus input sanity check), get parameter names of
-    ## the distribution 'd', and evaluate available/check requested derivative names
-    n      <- max_length(d, x)
-    params <- names(unclass(d))
-    which  <- get_deriv_names(params, which = which, expand = TRUE)
-
-    ## pre-calculating a series of objects/vectores used multiple
-    ## times when calculating derivatives. Scoped by the 'hess' function!
-    z                 <- (x - d$mu) / d$sigma
-    asinhz            <- asinh(z)
-    exp_tauasinhz     <- exp(d$tau * asinhz)
-    exp_minusnuasinhz <- exp(-d$nu * asinhz)
-
-    ## Performing a series of vector operations used multiple times below
-    z2                <- z^2
-    z2p1              <- z2 + 1
-    z2p1sqrtinv       <- 1 / sqrt(z2p1)
-    tau2              <- d$tau^2
-    nu2               <- d$nu^2
-    sigmainv          <- 1 / d$sigma
-
-    r <- 0.5 * (exp_tauasinhz          - exp_minusnuasinhz)
-    c <- 0.5 * (exp_tauasinhz * d$tau  + exp_minusnuasinhz * d$nu)
-    h <- 0.5 * (exp_tauasinhz * tau2   - exp_minusnuasinhz * nu2)
-
-    ## Partial derivatives used everywhere
-    dldr <- -r
-    dldc <- 1 / c
-
-    ## Corresponds to gamlss.dist::SHASH()$d2ldm2
-    hess_mu2 <- function(d, x) {
-      dldz   <- -z / z2p1
-      dcdz   <- h * z2p1sqrtinv
-      drdz   <- c * z2p1sqrtinv
-      dzdm   <- -sigmainv
-      dldm   <- sigmainv * z2p1sqrtinv * (-h / c + r * c + z * z2p1sqrtinv)
-      dldm   <- (dldr * drdz + dldc * dcdz + dldz) * dzdm
-      d2ldm2 <- -dldm * dldm
-      return(pmin(d2ldm2, -1e-15))
-    }
-
-    ## Corresponds to gamlss.dist::SHASH()$d2ldd2
-    hess_sigma2 <- function(d, x) {
-      dldz   <- -z / z2p1
-      dcdz   <- h * z2p1sqrtinv
-      drdz   <- c * z2p1sqrtinv
-      dzdd   <- -z * sigmainv
-      dldd   <- (dldr * drdz + dldc * dcdz + dldz) * dzdd - sigmainv
-      d2ldd2 <- -dldd * dldd
-      return(pmin(d2ldd2, -1e-15))
-    }
-
-    ## Corresponds to gamlss.dist::SHASH()$d2ldv2
-    hess_nu2 <- function(d, x) {
-      drdv   <- 0.5 * asinhz * exp_minusnuasinhz
-      dcdv   <- 0.5 * (1 - d$nu * asinhz) * exp_minusnuasinhz
-      dldv   <- dldr * drdv + dldc * dcdv
-      return(pmin(-dldv * dldv, -1e-15))
-    }
-
-    ## Corresponds to gamlss.dist::SHASH()$d2ldt2
-    hess_tau2 <- function(d, x) {
-      drdt   <- 0.5 * asinhz * exp_tauasinhz
-      dcdt   <- 0.5 * (1 + d$tau * asinhz) * exp_tauasinhz
-      dldt   <- dldr * drdt + dldc * dcdt
-      return(pmin(-dldt * dldt, -1e-15))
-    }
-
-    ## Corresponds to gamlss.dist::SHASH()$d2ldmdd
-    hess_mu_sigma <- function(d, x) {
-      dldz   <- -z / z2p1
-      dcdz   <- h * z2p1sqrtinv
-      drdz   <- c * z2p1sqrtinv
-      dzdm   <- -sigmainv
-      dldm   <- sigmainv * z2p1sqrtinv * (-h / c + r * c + z * z2p1sqrtinv)
-      dldm   <- (dldr * drdz + dldc * dcdz + dldz) * dzdm
-      dzdd   <- -z * sigmainv
-      dldd   <- (dldr * drdz + dldc * dcdz + dldz) *dzdd - sigmainv
-      return(-dldm * dldd)
-    }
-
-    ## Corresponds to gamlss.dist::SHASH()$d2ldmdv
-    hess_mu_nu <- function(d, x) {
-      dldz   <- -z / z2p1
-      dcdz   <- h * z2p1sqrtinv
-      drdz   <- c * z2p1sqrtinv
-      dzdm   <- -sigmainv
-      dldm   <- sigmainv * z2p1sqrtinv * (-h / c + r * c + z * z2p1sqrtinv)
-
-      drdv   <- 0.5 * asinhz * exp_minusnuasinhz
-      dcdv   <- 0.5 *(1 - d$nu * asinhz) * exp_minusnuasinhz
-      dldv   <- dldr * drdv + dldc * dcdv
-      return(-dldm * dldv)
-    }
-
-    ## Corresponds to gamlss.dist::SHASH()$d2ldmdt
-    hess_mu_tau <- function(d, x) {
-      dldz   <- -z / z2p1
-      dcdz   <- h * z2p1sqrtinv
-      drdz   <- c * z2p1sqrtinv
-      dzdm   <- -sigmainv
-      dldm   <- sigmainv * z2p1sqrtinv * (-h / c + r * c + z * z2p1sqrtinv)
-
-      dldm <- (dldr * drdz + dldc * dcdz + dldz) * dzdm
-      drdt <- 0.5 * asinhz * exp_tauasinhz
-      dcdt <- 0.5 * (1 + d$tau * asinhz) * exp_tauasinhz
-      dldt <- dldr * drdt + dldc * dcdt
-      return(-dldm * dldt)
-    }
-
-    ## Corresponds to gamlss.dist::SHASH()$d2ldddv
-    hess_sigma_nu <- function(d, x) {
-      dldz   <- -z / z2p1
-      dcdz   <- h * z2p1sqrtinv
-      drdz   <- c * z2p1sqrtinv
-
-      dzdd <- -z * sigmainv
-      dldd <- (dldr * drdz + dldc * dcdz + dldz) * dzdd - sigmainv
-      drdv <- 0.5 * asinhz * exp_minusnuasinhz
-      dcdv <- 0.5 * (1 - d$nu * asinhz) * exp_minusnuasinhz
-      dldv <- dldr * drdv + dldc * dcdv
-      return(-dldd * dldv)
-    }
-
-    ## Corresponds to gamlss.dist::SHASH()$d2ldddt
-    hess_sigma_tau <- function(d, x) {
-      dldz   <- -z / z2p1
-      dcdz   <- h * z2p1sqrtinv
-      drdz   <- c * z2p1sqrtinv
-
-      dzdd   <- -z * sigmainv
-      dldd   <- (dldr * drdz + dldc * dcdz + dldz) * dzdd - sigmainv
-
-      drdt   <- 0.5 * asinhz * exp_tauasinhz
-      dcdt   <- 0.5 * (1 + d$tau * asinhz) * exp_tauasinhz
-      dldt   <- dldr * drdt + dldc * dcdt
-      return(-dldd * dldt)
-    }
-
-    ## Corresponds to gamlss.dist::SHASH()$d2ldvdt
-    hess_nu_tau <- function(d, x) {
-      dldr   <- -r
-      drdv   <- 0.5 * asinhz * exp_minusnuasinhz
-      dcdv   <- 0.5 * (1 - d$nu * asinhz) * exp_minusnuasinhz
-
-      dldv   <- dldr * drdv + dldc * dcdv
-      drdt   <- 0.5 * asinhz * exp_tauasinhz
-      dcdt   <- 0.5 * (1 + d$tau * asinhz) * exp_tauasinhz
-      dldt   <- dldr * drdt + dldc * dcdt
-      return(-dldv * dldt)
-    }
-
-    ## compute hessian
-    hess <- function(par, d, x) switch(par,
-          "mu"        = hess_mu2(d, x),
-          "mu:sigma"  = hess_mu_sigma(d, x),
-          "mu:tau"    = hess_mu_tau(d, x),
-          "mu:nu"     = hess_mu_nu(d, x),
-          "sigma"     = hess_sigma2(d, x),
-          "sigma:nu"  = hess_sigma_nu(d, x),
-          "sigma:tau" = hess_sigma_tau(d, x),
-          "nu"        = hess_nu2(d, x),
-          "nu:tau"    = hess_nu_tau(d, x),
-          "tau"       = hess_tau2(d, x),
-          stop("missing hess_*() function for ", par)  ## nocov
-    )
-
-    ## Calculate derivatives, prepare return object
-    return(apply_deriv(d, x, FUN = hess, which = which, drop = drop, check = FALSE))
-  }
+  if (expected && (missing(x) || is.null(x))) x <- 0 # dummy, not used
+  deriv2(d, x, which = which, order = 2L, drop = drop, expected = expected, ...)
 }

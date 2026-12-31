@@ -12,21 +12,21 @@ test_that("is_distribution() works", {
 test_that("{methods}.dstribution work", {
   n <- Normal(c(0, 10), c(1, 1))
 
-  expect_null(dim.distribution(n))
-  expect_equal(length.distribution(n), 2)
+  expect_null(distributions3:::dim.distribution(n))
+  expect_equal(distributions3:::length.distribution(n), 2)
   expect_equal(n[1], Normal(0, 1))
-  expect_length(format.distribution(n), 2L)
-  expect_null(names.distribution(n))
+  expect_length(distributions3:::format.distribution(n), 2L)
+  expect_null(distributions3:::names.distribution(n))
 
-  expect_silent(n <- `names<-.distribution`(n, c("a", "b")))
+  expect_silent(n <- distributions3:::`names<-.distribution`(n, c("a", "b")))
   expect_named(n, c("a", "b"))
   expect_silent(names(n) <- NULL)
-  expect_equal(as.matrix.distribution(n), as.matrix(data.frame(mu = c(0, 10), sigma = c(1, 1))))
+  expect_equal(distributions3:::as.matrix.distribution(n), as.matrix(data.frame(mu = c(0, 10), sigma = c(1, 1))))
   df <- data.frame(n = 1:2)
   df$n <- n
-  expect_equal(as.data.frame.distribution(n), df)
-  expect_equal(as.list.distribution(n), list(mu = c(0, 10), sigma = c(1, 1)))
-  expect_equal(n, c.distribution(n[1], n[2]))
+  expect_equal(distributions3:::as.data.frame.distribution(n), df)
+  expect_equal(distributions3:::as.list.distribution(n), list(mu = c(0, 10), sigma = c(1, 1)))
+  expect_equal(n, distributions3:::c.distribution(n[1], n[2]))
   expect_equal(
     capture_output(print(summary(n))),
     capture_output({
@@ -448,6 +448,11 @@ test_that("get_deriv_names() works as expected", {
   expect_silent(x <- get_deriv_names(letters[1:3], which = letters[3:1]))
   expect_identical(x, setNames(letters[3:1], letters[3:1]))
 
+  ## For 6 parameters, just checking that the names contain the same
+  ## parameters as the values by splitting and sorting
+  expect_silent(z <- get_deriv_names(letters[1:6], expand = TRUE))
+  fn <- function(x) paste(sort(strsplit(x, ":")[[1L]]), collapse = ":")
+  expect_identical(unname(sapply(z, fn)), unname(sapply(names(z), fn)))
 })
 
 
@@ -555,7 +560,6 @@ test_that("apply_deriv() works as expected", {
     expect_silent(x1 <- apply_deriv(unname(d), seq_along(d), testfun, rev(p)))
     expect_identical(x1, tmp[, 4:1])
 })
-
 
 
 

@@ -104,6 +104,7 @@ Other discrete distributions:
 \code{\link[=Multinomial]{Multinomial()}},
 \code{\link[=Poisson]{Poisson()}},
 \code{\link[=PoissonBinomial]{PoissonBinomial()}},
+\code{\link[=ZANegativeBinomial]{ZANegativeBinomial()}},
 \code{\link[=ZINegativeBinomial]{ZINegativeBinomial()}},
 \code{\link[=ZIPoisson]{ZIPoisson()}},
 \code{\link[=ZTNegativeBinomial]{ZTNegativeBinomial()}},

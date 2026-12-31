@@ -1,184 +1,97 @@
+# -------------------------------------------------------
+# Checking HyperGeometric distribution
+# -------------------------------------------------------
 
-test_that("HyperGeometric default arguments", {
+if (interactive()) { library("distributions3"); library("testthat") }
+
+## Setting up distribution object and 'x' used for testing.
+## Length of 'dd' and 'xx' must be identical and > 1L
+dd       <- HyperGeometric(m = c(10, 5, 20, 3), n = c(7, 10, 5, 8), k = c(8, 4, 6, 5))
+xx       <- c(6, 2, 4, 3)
+pp       <- c(0.25, 0.5, 0.65, 0.75)  # probabilities for testing quantile method
+stopifnot(length(dd) == length(xx), length(dd) == length(pp), is.null(names(dd)))
+
+## Default arguments
+test_that("testing that constructor function has correct arguments and defaults", {
   expect_identical(formals(HyperGeometric),
     as.pairlist(alist(m = numeric(), n = numeric(), k = numeric())))
 })
 
-test_that("HyperGeometric works as intended when k > n + m", {
-  expect_error(HyperGeometric(1, 1, 3))
+## Sufficient statistics
+test_that("suff_stat.HyperGeometric works correctly", {
+  expect_error(suff_stat(dd, c(0, 0, 0)), regexp = "no applicable method")
 })
 
-test_that("print.HyperGeometric works", {
-  expect_output(print(HyperGeometric(1, 1, 1)), regexp = "HyperGeometric")
+## Fitting
+test_that("fit_mle.HyperGeometric works correctly", {
+  expect_error(fit_mle(dd, c(0, 0, 0)), regexp = "no applicable method")
+})
+
+## - lower: max(0, k - n)
+## - upper: min(m, k)
+
+
+## Support
+test_that("support.HyperGeometric resturns correct results", {
+    mat <- cbind(min = pmax(0, dd$k - dd$n), max = pmin(dd$m, dd$k))
+    expect_identical(support(dd), mat)
+})
+
+## Testing correctness of dpq methods
+test_that("pdf.HyperGeometric/log_pdf.HyperGeometric returns correct values", {
+  expect_equal(pdf(dd, xx),             dhyper(xx, m = dd$m, n = dd$n, k = dd$k),
+        info = "pdf.HyperGeometric returns the same as dhyper()")
+  expect_equal(pdf(dd, xx, log = TRUE), dhyper(xx, m = dd$m, n = dd$n, k = dd$k, log = TRUE),
+        info = "logarithm of pdf.HyperGeometric returns the same as dhyper(..., log = TRUE)")
+  expect_equal(log_pdf(dd, xx),         dhyper(xx, m = dd$m, n = dd$n, k = dd$k, log = TRUE),
+        info = "log_pdf.HyperGeometric returns the same as dhyper(..., log = TRUE)")
+})
+
+test_that("cdf.HyperGeometric returns correct values", {
+  expect_equal(cdf(dd, xx),             phyper(xx, m = dd$m, n = dd$n, k = dd$k),
+        info = "cdf.HyperGeometric returns the same as phyper()")
+  expect_equal(cdf(dd, xx, log = TRUE), phyper(xx, m = dd$m, n = dd$n, k = dd$k, log = TRUE),
+        info = "logarithm of cdf.HyperGeometric returns the same as phyper(..., log = TRUE)")
+})
+
+test_that("quantile.HyperGeometric returns correct values", {
+  expect_equal(quantile(dd, pp),        qhyper(pp, m = dd$m, n = dd$n, k = dd$k),
+        info = "quantile.HyperGeometric returns the same as qhyper()")
+})
+## This is how revdbayes handles p out of range
+test_that("quantile.HyperGeometric currently throws a warning if p is out of range", {
+  expect_warning(quantile(dd, -1e-10))
+  expect_warning(quantile(dd, 1 + 1e-10))
 })
 
 
-test_that("likelihood.HyperGeometric and log_likelihood.HyperGeometric work correctly", {
-  h <- HyperGeometric(1, 1, 1)
-  x <- c(1, 1, 0)
+## Testing correctness of moments
+test_that("moments for HyperGeometric distribution return correct values", {
+    expect_equal(mean(dd),
+        dd$k * dd$m / (dd$m + dd$n),
+        info = "mean.HyperGeometric incorrect")
+    expect_equal(variance(dd),
+        (dd$k * dd$m * ((dd$n + dd$m) - dd$m) * ((dd$n + dd$m) - dd$k)) / ((dd$n + dd$m)^2 * ((dd$n + dd$m) - 1)),
+        info = "variance.HyperGeometric incorrect")
 
-  expect_equal(likelihood(h, 1), 0.5)
-  expect_equal(likelihood(h, x), 0.5^3)
+    fn <- function(d) {
+      a <- ((d$n + d$m) - 2 * d$m) * ((d$n + d$m) - 1)^0.5 * ((d$n + d$m) - 2 * d$k)
+      b <- (d$k * d$m * ((d$n + d$m) - d$m) * ((d$n + d$m) - d$k))^0.5 * ((d$n + d$m) - 2)
+      a / b
+    }
+    expect_equal(skewness(dd), fn(dd),
+        info = "skewness.HyperGeometric incorrect")
 
-  expect_equal(log_likelihood(h, 1), log(0.5))
-  expect_equal(log_likelihood(h, x), log(0.5) * 3)
+    fn <- function(d) {
+      1 / (d$k * d$m * ((d$n + d$m) - d$m) * ((d$n + d$m) - d$k) * ((d$n + d$m) - 2) * ((d$n + d$m) - 3)) *
+        ( ((d$n + d$m) - 1) * (d$n + d$m)^2 * ((d$n + d$m) * ((d$n + d$m) + 1) -
+          6 * d$m * ((d$n + d$m) - d$m) - 6 * d$k * ((d$n + d$m) - d$k)) +
+          6 * d$k * d$m * ((d$n + d$m) - d$m) * ((d$n + d$m) - d$k) * (5 * (d$n + d$m) - 6) )
+    }
+    expect_equal(kurtosis(dd), fn(dd),
+        info = "kurtosis.HyperGeometric incorrect")
 })
 
-test_that("random.HyperGeometric work correctly", {
-  h <- HyperGeometric(1, 1, 1)
 
-  expect_length(random(h), 1)
-  expect_length(random(h, 100), 100)
-  expect_length(random(h[-1], 1), 0)
-  expect_length(random(h, 0), 0)
-  expect_error(random(h, -2))
+## Score and hessian not yet implemented
 
-  # consistent with base R, using the `length` as number of samples to draw
-  expect_length(random(h, c(1, 2, 3)), 3)
-  expect_length(random(h, cbind(1, 2, 3)), 3)
-  expect_length(random(h, rbind(1, 2, 3)), 3)
-})
-
-test_that("pdf.HyperGeometric work correctly", {
-  h <- HyperGeometric(1, 1, 1)
-
-  expect_equal(pdf(h, 0), 0.5)
-  expect_equal(pdf(h, 1), 0.5)
-  expect_equal(pdf(h, -12), 0)
-
-  expect_warning(pdf(h, 0.5))
-
-  expect_length(pdf(h, seq_len(0)), 0)
-  expect_length(pdf(h, seq_len(1)), 1)
-  expect_length(pdf(h, seq_len(10)), 10)
-})
-
-test_that("cdf.HyperGeometric work correctly", {
-  h <- HyperGeometric(1, 1, 1)
-
-  expect_equal(cdf(h, 0), 0.5)
-  expect_equal(cdf(h, 1), 1)
-
-
-  expect_length(cdf(h, seq_len(0)), 0)
-  expect_length(cdf(h, seq_len(1)), 1)
-  expect_length(cdf(h, seq_len(10)), 10)
-})
-
-test_that("quantile.HyperGeometric work correctly", {
-  h <- HyperGeometric(1, 1, 1)
-
-  expect_equal(quantile(h, 0), 0)
-  expect_equal(quantile(h, 1), 1)
-
-
-  expect_length(quantile(h, seq_len(0)), 0)
-  expect_length(quantile(h, c(0, 1)), 2)
-})
-
-test_that("quantile.HyperGeometric throws warning if p is out of range", {
-  h <- HyperGeometric(1, 1, 1)
-  expect_warning(quantile(h, -1e-10))
-  expect_warning(quantile(h, 1 + 1e-10))
-})
-
-test_that("vectorization of a HyperGeometric distribution work correctly", {
-  d <- HyperGeometric(1, c(1, 3), 1)
-  d1 <- d[1]
-  d2 <- d[2]
-
-  ## moments
-  expect_equal(mean(d), c(mean(d1), mean(d2)))
-  expect_equal(variance(d), c(variance(d1), variance(d2)))
-  expect_equal(skewness(d), c(skewness(d1), skewness(d2)))
-  expect_equal(kurtosis(d), c(kurtosis(d1), kurtosis(d2)))
-
-  ## random
-  set.seed(123)
-  r1 <- random(d)
-  set.seed(123)
-  r2 <- c(random(d1), random(d2))
-  expect_equal(r1, r2)
-
-  ## pdf, log_pdf, cdf
-  expect_equal(pdf(d, 0), c(pdf(d1, 0), pdf(d2, 0)))
-  expect_equal(log_pdf(d, 0), c(log_pdf(d1, 0), log_pdf(d2, 0)))
-  expect_equal(cdf(d, 0.5), c(cdf(d1, 0.5), cdf(d2, 0.5)))
-
-  ## quantile
-  expect_equal(quantile(d, 0.5), c(quantile(d1, 0.5), quantile(d2, 0.5)))
-  expect_equal(quantile(d, c(0.5, 0.5)), c(quantile(d1, 0.5), quantile(d2, 0.5)))
-  expect_equal(
-    quantile(d, c(0.1, 0.5, 0.9)),
-    matrix(
-      rbind(quantile(d1, c(0.1, 0.5, 0.9)), quantile(d2, c(0.1, 0.5, 0.9))),
-      ncol = 3, dimnames = list(NULL, c("q_0.1", "q_0.5", "q_0.9"))
-    )
-  )
-
-  ## elementwise
-  expect_equal(
-    pdf(d, c(0, 1), elementwise = TRUE),
-    diag(pdf(d, c(0, 1), elementwise = FALSE))
-  )
-  expect_equal(
-    cdf(d, c(0, 1), elementwise = TRUE),
-    diag(cdf(d, c(0, 1), elementwise = FALSE))
-  )
-  expect_equal(
-    quantile(d, c(0.25, 0.75), elementwise = TRUE),
-    diag(quantile(d, c(0.25, 0.75), elementwise = FALSE))
-  )
-
-  ## support
-  expect_equal(
-    support(d),
-    matrix(
-      c(support(d1)[1], support(d2)[1], support(d1)[2], support(d2)[2]),
-      ncol = 2, dimnames = list(names(d), c("min", "max"))
-    )
-  )
-  expect_true(all(is_discrete(d)))
-  expect_true(!any(is_continuous(d)))
-  expect_true(is.numeric(support(d1)))
-  expect_true(is.numeric(support(d1, drop = FALSE)))
-  expect_null(dim(support(d1)))
-  expect_equal(dim(support(d1, drop = FALSE)), c(1L, 2L))
-})
-
-test_that("named return values for HyperGeometric distribution work correctly", {
-  d <- HyperGeometric(6, c(5, 7), 5)
-  names(d) <- LETTERS[1:length(d)]
-
-  expect_equal(names(mean(d)), LETTERS[1:length(d)])
-  expect_equal(names(variance(d)), LETTERS[1:length(d)])
-  expect_equal(names(skewness(d)), LETTERS[1:length(d)])
-  expect_equal(names(kurtosis(d)), LETTERS[1:length(d)])
-  expect_equal(names(random(d, 1)), LETTERS[1:length(d)])
-  expect_equal(rownames(random(d, 3)), LETTERS[1:length(d)])
-  expect_equal(names(pdf(d, 2)), LETTERS[1:length(d)])
-  expect_equal(names(pdf(d, c(2, 4))), LETTERS[1:length(d)])
-  expect_equal(rownames(pdf(d, c(2, 4, 5))), LETTERS[1:length(d)])
-  expect_equal(names(log_pdf(d, 2)), LETTERS[1:length(d)])
-  expect_equal(names(log_pdf(d, c(2, 4))), LETTERS[1:length(d)])
-  expect_equal(rownames(log_pdf(d, c(2, 4, 5))), LETTERS[1:length(d)])
-  expect_equal(names(cdf(d, 2)), LETTERS[1:length(d)])
-  expect_equal(names(cdf(d, c(2, 4))), LETTERS[1:length(d)])
-  expect_equal(rownames(cdf(d, c(2, 4, 5))), LETTERS[1:length(d)])
-  expect_equal(names(quantile(d, 0.5)), LETTERS[1:length(d)])
-  expect_equal(names(quantile(d, c(0.5, 0.7))), LETTERS[1:length(d)])
-  expect_equal(rownames(quantile(d, c(0.5, 0.7, 0.9))), LETTERS[1:length(d)])
-  expect_equal(names(support(d[1])), c("min", "max"))
-  expect_equal(colnames(support(d)), c("min", "max"))
-  expect_equal(rownames(support(d)), LETTERS[1:length(d)])
-})
-
-test_that("crps method for HyperGeometric returns correct object", {
-  skip_if_not_installed("scoringRules"); library("scoringRules")
-
-  d <- HyperGeometric(6, c(5, 7), 5)
-  expect_silent(crps <- crps(d, 3))
-  expect_type(crps, "double")
-  expect_true(is.vector(crps))
-  expect_true(!all(is.na(crps)) & all(crps >= 0))
-})

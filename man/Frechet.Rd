@@ -46,6 +46,16 @@ otherwise.
 \eqn{s^2 [\Gamma(1 - 2 / \alpha) - \Gamma(1 - 1 / \alpha)^2]}
 for \eqn{\alpha > 2}; undefined otherwise.
 
+In the following, let \eqn{g_k = \Gamma(1 - k / \alpha)}.
+
+\strong{Skewness}:
+\eqn{(g_3 - 3 g_2 g_1 + 2 g_1^3) / (g_2 - g_1^2)^{3/2}}{(g_3 - 3 g_2 g_1 + 2 g_1^3) / (g_2 - g_1^2)^(3/2)}
+for \eqn{\alpha > 3}; undefined otherwise.
+
+\strong{Excess kurtosis}:
+\eqn{(g_4 - 4 g_3 g_1 + 3 g_2^2) / (g_2 - g_1^2)^2 - 6}
+for \eqn{\alpha > 4}; undefined otherwise.
+
 \strong{Probability density function (p.d.f)}:
 
 \deqn{f(x) = \alpha s ^ {-1} [(x - m) / s] ^ {-(1 + \alpha)}%
@@ -96,8 +106,11 @@ Other continuous distributions:
 \code{\link[=Normal]{Normal()}},
 \code{\link[=RevWeibull]{RevWeibull()}},
 \code{\link[=SinhArcsinh]{SinhArcsinh()}},
+\code{\link[=SinhArcsinhR]{SinhArcsinhR()}},
+\code{\link[=SinhArcsinhR2]{SinhArcsinhR2()}},
 \code{\link[=StudentsT]{StudentsT()}},
 \code{\link[=Tukey]{Tukey()}},
+\code{\link[=TweedieX]{TweedieX()}},
 \code{\link[=Uniform]{Uniform()}},
 \code{\link[=Weibull]{Weibull()}}
 }

@@ -60,7 +60,10 @@ Other continuous distributions:
 \code{\link[=Normal]{Normal()}},
 \code{\link[=RevWeibull]{RevWeibull()}},
 \code{\link[=SinhArcsinh]{SinhArcsinh()}},
+\code{\link[=SinhArcsinhR]{SinhArcsinhR()}},
+\code{\link[=SinhArcsinhR2]{SinhArcsinhR2()}},
 \code{\link[=StudentsT]{StudentsT()}},
+\code{\link[=TweedieX]{TweedieX()}},
 \code{\link[=Uniform]{Uniform()}},
 \code{\link[=Weibull]{Weibull()}}
 }

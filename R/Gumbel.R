@@ -89,7 +89,7 @@ mean.Gumbel <- function(x, ...) {
 
 #' @export
 variance.Gumbel <- function(x, ...) {
-  rval <- pi^(2 / 6) * x$sigma^2
+  rval <- pi^2 / 6 * x$sigma^2
   setNames(rval, names(x))
 }
 

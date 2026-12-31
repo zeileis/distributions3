@@ -7,11 +7,9 @@
 Beta(alpha = 1, beta = 1)
 }
 \arguments{
-\item{alpha}{The alpha parameter. \code{alpha} can be any value strictly
-greater than zero. Defaults to \code{1}.}
+\item{alpha}{The alpha parameter. \code{alpha} can be any value in \verb{[0, Inf]}. Defaults to \code{1}.}
 
-\item{beta}{The beta parameter. \code{beta} can be any value strictly
-greater than zero. Defaults to \code{1}.}
+\item{beta}{The beta parameter. \code{beta} can be any value in \verb{[0, Inf]}. Defaults to \code{1}.}
 }
 \value{
 A \code{beta} object.
@@ -60,8 +58,11 @@ Other continuous distributions:
 \code{\link[=Normal]{Normal()}},
 \code{\link[=RevWeibull]{RevWeibull()}},
 \code{\link[=SinhArcsinh]{SinhArcsinh()}},
+\code{\link[=SinhArcsinhR]{SinhArcsinhR()}},
+\code{\link[=SinhArcsinhR2]{SinhArcsinhR2()}},
 \code{\link[=StudentsT]{StudentsT()}},
 \code{\link[=Tukey]{Tukey()}},
+\code{\link[=TweedieX]{TweedieX()}},
 \code{\link[=Uniform]{Uniform()}},
 \code{\link[=Weibull]{Weibull()}}
 }

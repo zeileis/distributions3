@@ -48,6 +48,29 @@ Erlang <- function(k = numeric(), lambda = numeric()) {
   d
 }
 
+#' @importFrom rlang check_dots_used
+#' @export
+mean.Erlang <- function(x, ...) {
+  check_dots_used()
+  if (!length(x)) return(numeric())
+  setNames(x$k / x$lambda, names(x))
+}
+
+#' @export
+variance.Erlang <- function(x, ...) {
+  setNames(x$k / x$lambda^2, names(x))
+}
+
+#' @export
+skewness.Erlang <- function(x, ...) {
+  setNames(2 / sqrt(x$k), names(x))
+}
+
+#' @export
+kurtosis.Erlang <- function(x, ...) {
+  setNames(6 / x$k, names(x))
+}
+
 #' Draw a random sample from an Erlang distribution
 #'
 #' @inherit Erlang examples
