@@ -168,76 +168,62 @@ SinhArcsinhR <- function(mu = 0, sigma = 1, nu = 0, tau = 1) {
 
 
 # --------------------------------------------------------------------------
-# Moments (shared with SinhArcsinhR2, which uses scale = sigma * tau)
+# Moments (Jones and Pewsey 2009): raw moments of S = (X - mu) / sigma,
+# E(S^k) in terms of P_q = exp(1/4) / sqrt(8 pi) (K_((q+1)/2)(1/4) + K_((q-1)/2)(1/4)).
+# For nu = 0 the odd moments are 0 (avoids sinh(0) * Inf = NaN for tiny tau);
+# below tau ~ 0.01 E(S^2) overflows and the variance is set to Inf.
 # --------------------------------------------------------------------------
-
-## P_q of Jones and Pewsey (2009, eq. 6), Bessel function term of the moments
-sinharcsinhr_P <- function(q) {
-  exp(0.25) / sqrt(8 * pi) * (besselK(0.25, (q + 1) / 2) + besselK(0.25, (q - 1) / 2))
-}
-
-## Raw moments E(S^k), k = 1, ..., 4, of S = sinh((asinh(Z) + nu) / tau);
-## returns a matrix with one row per element of nu/tau
-sinharcsinhr_raw_moments <- function(nu, tau) {
-  n <- max(length(nu), length(tau))
-  nu  <- rep_len(nu, n)
-  tau <- rep_len(tau, n)
-  e   <- nu / tau
-  P1  <- sinharcsinhr_P(1 / tau)
-  P2  <- sinharcsinhr_P(2 / tau)
-  P3  <- sinharcsinhr_P(3 / tau)
-  P4  <- sinharcsinhr_P(4 / tau)
-  ## sinh(0) * Inf would give NaN for symmetric distributions
-  s1  <- ifelse(e == 0, 0, sinh(e) * P1)
-  s3  <- ifelse(e == 0, 0, (sinh(3 * e) * P3 - 3 * sinh(e) * P1) / 4)
-  cbind(
-    m1 = s1,
-    m2 = (cosh(2 * e) * P2 - 1) / 2,
-    m3 = s3,
-    m4 = (cosh(4 * e) * P4 - 4 * cosh(2 * e) * P2 + 3) / 8
-  )
-}
-
-## Mean, variance, skewness, excess kurtosis of X = mu + scale * S
-sinharcsinhr_moments <- function(mu, scale, nu, tau, type = c("mean", "variance", "skewness", "kurtosis")) {
-  type <- match.arg(type)
-  if (!length(mu)) return(numeric())
-  m <- sinharcsinhr_raw_moments(nu, tau)
-  v <- m[, "m2"] - m[, "m1"]^2
-  ## overflow for tau below ~0.01 (Inf - Inf); the variance is then Inf
-  v[is.infinite(m[, "m2"])] <- Inf
-  switch(type,
-    "mean"     = mu + scale * m[, "m1"],
-    "variance" = scale^2 * v,
-    "skewness" = (m[, "m3"] - 3 * m[, "m1"] * m[, "m2"] + 2 * m[, "m1"]^3) / v^1.5,
-    "kurtosis" = (m[, "m4"] - 4 * m[, "m1"] * m[, "m3"] + 6 * m[, "m1"]^2 * m[, "m2"] - 3 * m[, "m1"]^4) / v^2 - 3
-  )
-}
-
 
 #' @importFrom rlang check_dots_used
 #' @export
 mean.SinhArcsinhR <- function(x, ...) {
   check_dots_used()
-  rval <- sinharcsinhr_moments(x$mu, x$sigma, x$nu, x$tau, type = "mean")
+  P  <- function(q) exp(0.25) / sqrt(8 * pi) * (besselK(0.25, (q + 1) / 2) + besselK(0.25, (q - 1) / 2))
+  e  <- x$nu / x$tau
+  m1 <- ifelse(e == 0, 0, sinh(e) * P(1 / x$tau))
+  rval <- x$mu + x$sigma * m1
   setNames(rval, names(x))
 }
 
 #' @export
 variance.SinhArcsinhR <- function(x, ...) {
-  rval <- sinharcsinhr_moments(x$mu, x$sigma, x$nu, x$tau, type = "variance")
+  P  <- function(q) exp(0.25) / sqrt(8 * pi) * (besselK(0.25, (q + 1) / 2) + besselK(0.25, (q - 1) / 2))
+  e  <- x$nu / x$tau
+  m1 <- ifelse(e == 0, 0, sinh(e) * P(1 / x$tau))
+  m2 <- (cosh(2 * e) * P(2 / x$tau) - 1) / 2
+  v  <- m2 - m1^2
+  v[is.infinite(m2)] <- Inf
+  rval <- x$sigma^2 * v
   setNames(rval, names(x))
 }
 
 #' @export
 skewness.SinhArcsinhR <- function(x, ...) {
-  rval <- sinharcsinhr_moments(x$mu, x$sigma, x$nu, x$tau, type = "skewness")
+  P  <- function(q) exp(0.25) / sqrt(8 * pi) * (besselK(0.25, (q + 1) / 2) + besselK(0.25, (q - 1) / 2))
+  e  <- x$nu / x$tau
+  P1 <- P(1 / x$tau)
+  m1 <- ifelse(e == 0, 0, sinh(e) * P1)
+  m2 <- (cosh(2 * e) * P(2 / x$tau) - 1) / 2
+  m3 <- ifelse(e == 0, 0, (sinh(3 * e) * P(3 / x$tau) - 3 * sinh(e) * P1) / 4)
+  v  <- m2 - m1^2
+  v[is.infinite(m2)] <- Inf
+  rval <- (m3 - 3 * m1 * m2 + 2 * m1^3) / v^1.5
   setNames(rval, names(x))
 }
 
 #' @export
 kurtosis.SinhArcsinhR <- function(x, ...) {
-  rval <- sinharcsinhr_moments(x$mu, x$sigma, x$nu, x$tau, type = "kurtosis")
+  P  <- function(q) exp(0.25) / sqrt(8 * pi) * (besselK(0.25, (q + 1) / 2) + besselK(0.25, (q - 1) / 2))
+  e  <- x$nu / x$tau
+  P1 <- P(1 / x$tau)
+  P2 <- P(2 / x$tau)
+  m1 <- ifelse(e == 0, 0, sinh(e) * P1)
+  m2 <- (cosh(2 * e) * P2 - 1) / 2
+  m3 <- ifelse(e == 0, 0, (sinh(3 * e) * P(3 / x$tau) - 3 * sinh(e) * P1) / 4)
+  m4 <- (cosh(4 * e) * P(4 / x$tau) - 4 * cosh(2 * e) * P2 + 3) / 8
+  v  <- m2 - m1^2
+  v[is.infinite(m2)] <- Inf
+  rval <- (m4 - 4 * m1 * m3 + 6 * m1^2 * m2 - 3 * m1^4) / v^2 - 3
   setNames(rval, names(x))
 }
 
