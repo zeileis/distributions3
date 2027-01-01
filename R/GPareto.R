@@ -135,7 +135,7 @@ variance.GPareto <- function(x, ...) {
   xi <- x$xi
 
   rval <- ifelse(xi < 1 / 2,
-    sigma^2 / ((1 - xi)^2 - (1 - 2 * xi)),
+    sigma^2 / ((1 - xi)^2 * (1 - 2 * xi)),
     Inf
   )
   setNames(rval, names(x))

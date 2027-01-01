@@ -244,7 +244,7 @@ quantile.Exponential <- function(x, probs, drop = TRUE, elementwise = NULL, ...)
 #' @export
 fit_mle.Exponential <- function(d, x, ...) {
   ss <- suff_stat(d, x, ...)
-  Exponential(ss$sum / ss$samples)
+  Exponential(ss$samples / ss$sum)
 }
 
 
