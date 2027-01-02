@@ -59,7 +59,9 @@ dztnbinom <- function(x, mu, theta, size, log = FALSE) {
 pztnbinom <- function(q, mu, theta, size, lower.tail = TRUE, log.p = FALSE) {
   if(!missing(theta) & !missing(size)) stop("only 'theta' or 'size' may be specified")
   if(!missing(size)) theta <- size
-  rval <- log(pnbinom(q, mu = mu, size = theta, lower.tail = lower.tail, log.p = FALSE) - dnbinom(0, mu = mu, size = theta)) -
+  rval <- pnbinom(q, mu = mu, size = theta, lower.tail = lower.tail, log.p = FALSE)
+  if(lower.tail) rval <- rval - dnbinom(0, mu = mu, size = theta)
+  rval <- log(rval) -
     pnbinom(0, mu = mu, size = theta, lower.tail = FALSE, log.p = TRUE)
   rval[which(q < 1)] <- if(lower.tail) -Inf else 0
   if(log.p) rval else exp(rval)
@@ -74,10 +76,11 @@ qztnbinom <- function(p, mu, theta, size, lower.tail = TRUE, log.p = FALSE) {
   p_orig <- p
   p <- if(log.p) p else log(p)
   p <- p + pnbinom(0, mu = mu, size = theta, lower.tail = FALSE, log.p = TRUE)
-  p <- exp(p) + dnbinom(0, mu = mu, size = theta)
+  p <- exp(p)
+  if(lower.tail) p <- p + dnbinom(0, mu = mu, size = theta)
   p <- pmax(0, pmin(1, p)) ## to avoid tiny deviations outside [0, 1]
   rval <- qnbinom(p, mu = mu, size = theta, lower.tail = lower.tail, log.p = FALSE)
-  if(lower.tail) rval[which(p_orig < dztnbinom(1, mu = mu, theta = theta, log = log.p))] <- 1
+  if(lower.tail) rval[which(p_orig < dztnbinom(1, mu = mu, theta = theta, log = log.p))] <- 1 else rval <- pmax(rval, 1)
   if (any(out <- if (log.p) p_orig > 0 else p_orig < 0 | p_orig > 1, na.rm = TRUE)) {
     warning(sprintf("%sprobabilities 'p' must be in %s",
       if (log.p) "log-" else "",

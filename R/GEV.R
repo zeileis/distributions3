@@ -177,7 +177,7 @@ kurtosis.GEV <- function(x, ...) {
   g <- function(d, k) gamma(1 - k * d$xi)
   rval <- ifelse(x$xi == 0,
     12 / 5,
-    ifelse(x$xi < 1 / 3,
+    ifelse(x$xi < 1 / 4,
       {
         g1 <- g(x, 1)
         g2 <- g(x, 2)
