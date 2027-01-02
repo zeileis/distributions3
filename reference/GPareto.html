@@ -149,7 +149,7 @@ shape parameter <code>xi</code> = \(\xi\).</p>
 <p><strong>Median</strong>: \(\mu + \sigma[2 ^ \xi - 1]/\xi\) for \(\xi \neq 0\);
 \(\mu + \sigma\ln 2\) for \(\xi = 0\).</p>
 <p><strong>Variance</strong>:
-\(\sigma^2 / (1 - \xi)^2 (1 - 2\xi)\)
+\(\sigma^2 / ((1 - \xi)^2 (1 - 2\xi))\)
 for \(\xi &lt; 1 / 2\); undefined otherwise.</p>
 <p><strong>Probability density function (p.d.f)</strong>:</p>
 <p>If \(\xi \neq 0\) then
@@ -161,7 +161,7 @@ $$f(x) = \sigma ^ {-1} \exp[-(x - \mu) / \sigma]$$
 for \(x\) in [\(\mu, \infty\)).  The p.d.f. is 0 outside the support.</p>
 <p><strong>Cumulative distribution function (c.d.f)</strong>:</p>
 <p>If \(\xi \neq 0\) then
-$$F(x) = 1 - \exp\{-[1 + \xi (x - \mu) / \sigma] ^ {-1/\xi} \}$$
+$$F(x) = 1 - [1 + \xi (x - \mu) / \sigma] ^ {-1/\xi} $$
 for \(1 + \xi (x - \mu) / \sigma &gt; 0\).  The c.d.f. is 0 below the
 support and 1 above the support.</p>
 <p>In the \(\xi = 0\) special case
