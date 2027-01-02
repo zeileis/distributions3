@@ -225,3 +225,12 @@ test_that("named return values for ZTPoisson distribution work correctly", {
   expect_equal(colnames(support(d)), c("min", "max"))
   expect_equal(rownames(support(d)), LETTERS[1:length(d)])
 })
+
+test_that("upper tail of ZTPoisson works correctly", {
+  p <- ZTPoisson(2.5)
+  upper <- 1 - cumsum(pdf(p, 1:10))
+
+  expect_equal(cdf(p, 0:10, lower.tail = FALSE), c(1, upper))
+  expect_equal(quantile(p, upper + 1e-8, lower.tail = FALSE), 1:10)
+  expect_equal(quantile(p, 1, lower.tail = FALSE), 1)
+})

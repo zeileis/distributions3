@@ -71,4 +71,7 @@ test_that("quantile.GEV currently throws an error if p is out of range", {
   expect_error(quantile(dd, 1 + 1e-10))
 })
 
-
+test_that("kurtosis.GEV is infinite without a finite fourth moment", {
+  expect_equal(kurtosis(GEV(0, 1, 0.3)), Inf)
+  expect_true(is.finite(kurtosis(GEV(0, 1, 0.24))))
+})

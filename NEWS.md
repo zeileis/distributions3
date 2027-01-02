@@ -4,6 +4,11 @@
   instead of its inverse, and `variance()` for `GPareto`, which had a minus sign in
   place of the product in the denominator (by @SpiliosDimakopoulos).
 
+- Fixed `pztpois()`, `qztpois()`, `pztnbinom()`, and `qztnbinom()` for
+  `lower.tail = FALSE`, where the probability of zero was subtracted or added although
+  it is not part of the upper tail, and `kurtosis()` for `GEV`, which is infinite for
+  `xi >= 1/4` (by @SpiliosDimakopoulos).
+
 - Extended methods for existing distributions, fixed bugs, and added
   new distributions. For details, 
   see [PR#162](https://github.com/zeileis/distributions3/pull/162).
