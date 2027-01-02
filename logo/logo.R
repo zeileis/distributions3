@@ -14,11 +14,10 @@ font_add_google(name = "Source Code Pro", family = "sourcecode")
 showtext_auto()
 
 
-d <- GAMLSS("SHASHo",
-    mu = c(-4.3, 0, 4.3),
-    sigma = c(1, 2.4, 1.5),
-    nu = c(1, 0, -0.5),
-    tau = c(0.5, 0.8, 0.4))
+d <- SinhArcsinhR(mu = c(-4.3, 0, 4.3),
+                  sigma = c(1, 2.4, 1.5),
+                  nu = c(1, 0, -0.5),
+                  tau = c(0.5, 0.8, 0.4))
 ## mu: location, sigma: scale, nu: skewness, tau: heaviness
 k <- length(d)
 x <- seq(-11.5, 11.5, length.out = 400)
