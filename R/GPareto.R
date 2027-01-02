@@ -45,33 +45,33 @@
 #'   \eqn{\mu + \sigma\ln 2}{\mu + \sigma ln2} for \eqn{\xi = 0}.
 #'
 #'   **Variance**:
-#'   \eqn{\sigma^2 / (1 - \xi)^2 (1 - 2\xi)}
+#'   \eqn{\sigma^2 / ((1 - \xi)^2 (1 - 2\xi))}
 #'   for \eqn{\xi < 1 / 2}; undefined otherwise.
 #'
 #'   **Probability density function (p.d.f)**:
 #'
 #'   If \eqn{\xi \neq 0}{\xi is not equal to 0} then
 #'   \deqn{f(x) = \sigma^{-1} [1 + \xi (x - \mu) / \sigma] ^ {-(1 + 1/\xi)}}{%
-#'        f(x) = (1 / \sigma) [1 + \xi (x - \mu) / \sigma] ^ {-(1 + 1/\xi)}}
+#'         f(x) = (1 / sigma) * (1 + xi * (x - mu) / sigma)^(-(1 + 1 / xi))}
 #'   for \eqn{1 + \xi (x - \mu) / \sigma > 0}.  The p.d.f. is 0 outside the
 #'   support.
 #'
 #'   In the \eqn{\xi = 0} special case
 #'   \deqn{f(x) = \sigma ^ {-1} \exp[-(x - \mu) / \sigma]}{%
-#'        f(x) = (1 / \sigma) exp[-(x - \mu) / \sigma]}
+#'         f(x) = (1 / sigma) * exp(-(x - mu) / sigma)}
 #'   for \eqn{x} in [\eqn{\mu, \infty}).  The p.d.f. is 0 outside the support.
 #'
 #'   **Cumulative distribution function (c.d.f)**:
 #'
 #'   If \eqn{\xi \neq 0}{\xi is not equal to 0} then
-#'   \deqn{F(x) = 1 - \exp\{-[1 + \xi (x - \mu) / \sigma] ^ {-1/\xi} \}}{%
-#'        F(x) = 1 - exp{ -[1 + \xi (x - \mu) / \sigma] ^ (-1/\xi)} }
+#'   \deqn{F(x) = 1 - [1 + \xi (x - \mu) / \sigma] ^ {-1/\xi} }{%
+#'         F(x) = 1 - (1 + xi * (x - mu) / sigma)^(-1 / xi) }
 #'   for \eqn{1 + \xi (x - \mu) / \sigma > 0}.  The c.d.f. is 0 below the
 #'   support and 1 above the support.
 #'
 #'   In the \eqn{\xi = 0} special case
 #'   \deqn{F(x) = 1 - \exp[-(x - \mu) / \sigma] \}}{%
-#'         F(x) = 1 - exp[-(x - \mu) / \sigma] }
+#'          F(x) = 1 - exp(-(x - mu) / sigma) }
 #'   for \eqn{x} in \eqn{R}, the set of all real numbers.
 #'
 #' @examples
@@ -131,11 +131,8 @@ mean.GPareto <- function(x, ...) {
 
 #' @export
 variance.GPareto <- function(x, ...) {
-  sigma <- x$sigma
-  xi <- x$xi
-
-  rval <- ifelse(xi < 1 / 2,
-    sigma^2 / ((1 - xi)^2 * (1 - 2 * xi)),
+  rval <- ifelse(x$xi < 1 / 2,
+    x$sigma^2 / ((1 - x$xi)^2 * (1 - 2 * x$xi)),
     Inf
   )
   setNames(rval, names(x))
@@ -143,10 +140,8 @@ variance.GPareto <- function(x, ...) {
 
 #' @export
 skewness.GPareto <- function(x, ...) {
-  xi <- x$xi
-
-  rval <- ifelse(xi < 1 / 3,
-    2 * (1 + xi) * sqrt(1 - 2 * xi) / (1 - 3 * xi),
+  rval <- ifelse(x$xi < 1 / 3,
+    2 * (1 + x$xi) * sqrt(1 - 2 * x$xi) / (1 - 3 * x$xi),
     Inf
   )
   setNames(rval, names(x))
@@ -154,12 +149,10 @@ skewness.GPareto <- function(x, ...) {
 
 #' @export
 kurtosis.GPareto <- function(x, ...) {
-  xi <- x$xi
-
-  rval <- ifelse(xi < 1 / 4,
+  rval <- ifelse(x$xi < 1 / 4,
     {
-      k1 <- (1 - 2 * xi) * (2 * xi^2 + xi + 3)
-      k2 <- (1 - 3 * xi) * (1 - 4 * xi)
+      k1 <- (1 - 2 * x$xi) * (2 * x$xi^2 + x$xi + 3)
+      k2 <- (1 - 3 * x$xi) * (1 - 4 * x$xi)
       3 * k1 / k2 - 3
     },
     Inf

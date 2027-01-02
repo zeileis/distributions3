@@ -3,6 +3,7 @@
 - Fixed `fit_mle()` for `Exponential`, which returned the sample mean as the `rate`
   instead of its inverse, and `variance()` for `GPareto`, which had a minus sign in
   place of the product in the denominator (by @SpiliosDimakopoulos).
+  Fixing bugs in the quations of the `GPareto` documentation.
 
 - Extended methods for existing distributions, fixed bugs, and added
   new distributions. For details, 

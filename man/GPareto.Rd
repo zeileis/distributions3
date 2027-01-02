@@ -52,33 +52,33 @@ shape parameter \code{xi} = \eqn{\xi}.
 \eqn{\mu + \sigma\ln 2}{\mu + \sigma ln2} for \eqn{\xi = 0}.
 
 \strong{Variance}:
-\eqn{\sigma^2 / (1 - \xi)^2 (1 - 2\xi)}
+\eqn{\sigma^2 / ((1 - \xi)^2 (1 - 2\xi))}
 for \eqn{\xi < 1 / 2}; undefined otherwise.
 
 \strong{Probability density function (p.d.f)}:
 
 If \eqn{\xi \neq 0}{\xi is not equal to 0} then
 \deqn{f(x) = \sigma^{-1} [1 + \xi (x - \mu) / \sigma] ^ {-(1 + 1/\xi)}}{%
-       f(x) = (1 / \sigma) [1 + \xi (x - \mu) / \sigma] ^ {-(1 + 1/\xi)}}
+        f(x) = (1 / sigma) * (1 + xi * (x - mu) / sigma)^(-(1 + 1 / xi))}
 for \eqn{1 + \xi (x - \mu) / \sigma > 0}.  The p.d.f. is 0 outside the
 support.
 
 In the \eqn{\xi = 0} special case
 \deqn{f(x) = \sigma ^ {-1} \exp[-(x - \mu) / \sigma]}{%
-       f(x) = (1 / \sigma) exp[-(x - \mu) / \sigma]}
+        f(x) = (1 / sigma) * exp(-(x - mu) / sigma)}
 for \eqn{x} in [\eqn{\mu, \infty}).  The p.d.f. is 0 outside the support.
 
 \strong{Cumulative distribution function (c.d.f)}:
 
 If \eqn{\xi \neq 0}{\xi is not equal to 0} then
-\deqn{F(x) = 1 - \exp\{-[1 + \xi (x - \mu) / \sigma] ^ {-1/\xi} \}}{%
-       F(x) = 1 - exp{ -[1 + \xi (x - \mu) / \sigma] ^ (-1/\xi)} }
+\deqn{F(x) = 1 - [1 + \xi (x - \mu) / \sigma] ^ {-1/\xi} }{%
+        F(x) = 1 - (1 + xi * (x - mu) / sigma)^(-1 / xi) }
 for \eqn{1 + \xi (x - \mu) / \sigma > 0}.  The c.d.f. is 0 below the
 support and 1 above the support.
 
 In the \eqn{\xi = 0} special case
 \deqn{F(x) = 1 - \exp[-(x - \mu) / \sigma] \}}{%
-        F(x) = 1 - exp[-(x - \mu) / \sigma] }
+         F(x) = 1 - exp(-(x - mu) / sigma) }
 for \eqn{x} in \eqn{R}, the set of all real numbers.
 }
 \examples{
