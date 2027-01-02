@@ -1241,6 +1241,25 @@ support.distribution <- function(d, drop = TRUE, ...) {
     return(res)
 }
 
+### @param parameter `NULL` or character vector containing the name(s) used
+###        to sort the distribution object. Values not matching one of the
+###        names of the parameters of the distribution object are ignored.
+#' @exportS3Method
+sort.distribution <- function(x, decreasing = FALSE, parameter = NULL, ...) {
+    stopifnot("argument 'parameter' must be NULL or character" =
+              is.null(parameter) || is.character(parameter))
+
+    ## Getting parameters, extract data to sort (order) by
+    d <- unclass(as.list(x))
+    p <- if (is.null(parameter)) names(d) else match.arg(parameter, names(d), several.ok = TRUE)
+    p <- unique(p)
+
+    ## Unname to be on the safe side (i.e., a parameter name would
+    ## match any of the arguments of order)
+    o <- do.call(order, c(unname(d[p]), list(decreasing = decreasing)))
+    return(x[o])
+}
+
 #' @exportS3Method
 #' @useDynLib distributions3, .registration = TRUE
 deriv2.distribution <- function(d, x, which = NULL, order = 1:2, drop = TRUE, expected = FALSE, cores = 1L, ...) {
