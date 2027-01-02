@@ -22,13 +22,15 @@ missing_autoconfig <- function(cls, dir = "autotest-config") {
 }
 
 res <- data.frame(distribution = distr,
-                  no_score    = sapply(distr, missing_method, fun = "score"),
-                  no_hessian  = sapply(distr, missing_method, fun = "hessian"),
-                  no_mean     = sapply(distr, missing_method, fun = "mean"),
-                  no_variance = sapply(distr, missing_method, fun = "variance"),
-                  no_skewness = sapply(distr, missing_method, fun = "skewness"),
-                  no_kurtosis = sapply(distr, missing_method, fun = "kurtosis"),
-                  no_config   = sapply(distr, missing_autoconfig))
+                  no_config    = sapply(distr, missing_autoconfig),
+                  no_score     = sapply(distr, missing_method, fun = "score"),
+                  no_hessian   = sapply(distr, missing_method, fun = "hessian"),
+                  no_mean      = sapply(distr, missing_method, fun = "mean"),
+                  no_variance  = sapply(distr, missing_method, fun = "variance"),
+                  no_skewness  = sapply(distr, missing_method, fun = "skewness"),
+                  no_kurtosis  = sapply(distr, missing_method, fun = "kurtosis"),
+                  no_fit_mle   = sapply(distr, missing_method, fun = "fit_mle"),
+                  no_suff_stat = sapply(distr, missing_method, fun = "suff_stat"))
 res <- as.matrix(res[, -1])
 
 
@@ -66,3 +68,31 @@ message(sprintf("- [ ] %s\n", ssk))
 sk <- which(res[, "no_kurtosis"]) |> names() |> sort()
 message("\nMissing kurtosis")
 message(sprintf("- [ ] %s\n", sk))
+
+
+
+###################
+show_summary <- function(x) {
+    ## Convert matrix
+    x <- matrix(ifelse(!x, "\u2705", "\u274C"), ncol = ncol(x),
+                dimnames = list(rownames(x), sub("^no_", "", colnames(x))))
+    ## Combining derivatives and moments
+    x <- cbind(x, "s/h" = apply(x[, c("score", "hessian")], 1, function(x) paste(x, collapse = "")))
+    x <- cbind(x, "moments" = apply(x[, c("mean", "variance", "skewness", "kurtosis")], 1, function(x) paste(x, collapse = "")))
+    x <- x[, ! colnames(x) %in% c("score", "hessian", "mean", "variance", "skewness", "kurtosis")]
+
+    ## Converting to data frame
+    x <- lapply(colnames(x), function(n) as.factor(x[, n])) |> setNames(colnames(x)) |> as.data.frame()
+
+    cat("Overview\n")
+    print(x)
+    return(invisible(x))
+}
+show_summary(res)
+
+
+
+
+
+
+
