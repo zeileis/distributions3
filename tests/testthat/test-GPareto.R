@@ -30,7 +30,7 @@ test_that("fit_mle.GPareto not yet implemented", {
 test_that("moments for GPareto distribution return correct values", {
     expect_equal(mean(dd), c(-4, 3, 4, 11),
         info = "mean.GPareto incorrect")
-    expect_equal(variance(dd), c(4, Inf, Inf, Inf),
+    expect_equal(variance(dd), c(1 / 3, 25, 4, Inf),
         info = "variance.GPareto incorrect")
     expect_equal(skewness(dd), c(0, 2, 2, Inf),
         info = "skewness.GPareto incorrect")

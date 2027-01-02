@@ -27,7 +27,7 @@ test_that("suff_stat.Exponential works correctly", {
 
 ## Fitting
 test_that("fit_mle.Exponential works correctly", {
-  expect_equal(fit_mle(Exponential(), 1.5), Exponential(1.5))
+  expect_equal(fit_mle(Exponential(), c(1, 2, 6)), Exponential(1 / 3))
 })
 
 ## Testing correctness of dpq methods
